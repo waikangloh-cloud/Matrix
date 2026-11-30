@@ -1,0 +1,51 @@
+<title>MatrixSpace Preview</title>
+<style>
+  :root { --page: #f4f5f7; --note: #fff3cd; --note-text: #4d3a00; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) { --page: #000000; --note: #3a2f0b; --note-text: #ffe8a1; }
+  }
+  :root[data-theme='dark'] { --page: #000000; --note: #3a2f0b; --note-text: #ffe8a1; }
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; margin: 0; overflow: hidden; background: var(--page); }
+  #note { display: flex; align-items: center; gap: 8px; padding: 2px 8px 2px 16px; background: var(--note); color: var(--note-text); font: 13px/1.35 system-ui, sans-serif; }
+  #note span { flex: 1; }
+  #note button { width: 40px; height: 40px; border: 0; background: none; color: inherit; font-size: 16px; }
+  #root { display: flex; flex: 1; min-height: 0; }
+</style>
+<div id="note">
+  <span><strong>Preview.</strong> Demo data and a pretend location. Don't type a real password.</span>
+  <button type="button" aria-label="Hide this note">✕</button>
+</div>
+<div id="root"></div>
+<script>
+  document.querySelector('#note button').addEventListener('click', () => document.getElementById('note').remove());
+
+  // The app expects to be at the start address of its site.
+  // If the browser refuses, src/app/+not-found.tsx sends the app home instead.
+  try { history.replaceState(null, '', '/'); } catch {}
+
+  // Follow the page's light/dark switch when there is one, otherwise the phone's setting.
+  (() => {
+    const DARK = '(prefers-color-scheme: dark)';
+    const root = document.documentElement;
+    const original = window.matchMedia.bind(window);
+    const phone = original(DARK);
+    const listeners = new Set();
+    const query = {
+      media: DARK,
+      get matches() {
+        const theme = root.getAttribute('data-theme');
+        return theme ? theme === 'dark' : phone.matches;
+      },
+      addListener: (listener) => listeners.add(listener),
+      removeListener: (listener) => listeners.delete(listener),
+      addEventListener: (type, listener) => listeners.add(listener),
+      removeEventListener: (type, listener) => listeners.delete(listener),
+    };
+    const tell = () => listeners.forEach((listener) => listener(query));
+    phone.addEventListener('change', tell);
+    new MutationObserver(tell).observe(root, { attributeFilter: ['data-theme'] });
+    window.matchMedia = (text) => (text === DARK ? query : original(text));
+  })();
+</script>
+<!-- app code -->
