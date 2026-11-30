@@ -69,7 +69,7 @@ and *Move hall 5 km away* shows blocking.
 | One-time code | Shown on screen. No SMS or email is sent |
 | Timetable | Sample classes: edit `src/data/sample-data.ts` |
 | Changing class code | Changes every 30 s. Not secure yet, because the secret is inside the app |
-| GPS check | Uses real GPS. Blocks far-away locations (and fake GPS on Android). Unsure results are Pending. It cannot tell rooms or floors apart |
+| GPS check | Uses real GPS. Blocks far-away locations. Fake GPS is detected only by the Android app, not the web app. Unsure results are Pending. It cannot tell rooms or floors apart |
 | Campus Wi-Fi check | **Not built** |
 | MC letters and records | Saved on that phone only |
 
@@ -82,7 +82,8 @@ and *Move hall 5 km away* shows blocking.
 | `src/data` | Data types, sample data and `store.tsx` (the demo "backend") |
 | `src/components` | Shared buttons, cards and class boxes |
 | `src/constants` | Settings (`config.ts`) and colours |
-| `scripts` | Builds the browser preview page |
+| `scripts` | Builds the web app and the browser preview page |
+| `web-app` | Home Screen icons for the web app |
 
 Reading order: `data/types.ts` → `logic/check-in.ts` → `logic/attendance-code.ts` → `app/check-in/[lectureId].tsx` → `data/store.tsx`.
 
@@ -97,15 +98,38 @@ After editing, run `npm run typecheck` and `npm run lint`.
 
 Older videos use older Expo versions, so some code and folder names differ from this project.
 
-## 5. Make an app people can download
+## 5. Put it on phones
 
-**Android file (APK) without a laptop: GitHub**
+### iPhone (and any phone): web app
 
-`.github/workflows/build-apk.yml` builds the app on GitHub's computers (not yet tried on GitHub).
-Put this project in a **private** GitHub repository. Each change to the `main` branch, or *Actions → Build Android app → Run workflow*,
-makes a new APK under the repository's **Releases**. It is signed with a test key: fine for installing yourself, not for Google Play.
+Link: <https://waikangloh-cloud.github.io/Matrix/>
 
-**Android file (APK) with a computer: Expo**
+On iPhone:
+
+1. Open the link in **Safari**.
+2. Tap **Share** (it may be inside the page menu button).
+3. Tap **Add to Home Screen** (scroll down if you do not see it).
+4. Switch on **Open as Web App** if shown, then tap **Add**.
+5. Use the new **MatrixSpace** icon. Sign in and set the hall there. Allow location, with *Precise Location* on.
+
+It needs internet to open. It is not an App Store app.
+
+`.github/workflows/web-app.yml` publishes it with GitHub Pages on every change to `main`.
+One-time setting: *Settings → Pages → Build and deployment → Source: **GitHub Actions***.
+`npm run build:web-app` builds the same files into `dist-web/`.
+
+**It is a public demo:** anyone with the link can open it. What people type stays on their own phone.
+Do not use it for real attendance, because the demo accounts and class codes can be worked out from the code.
+A real app needs a server and a privacy policy first (MC letters and location are personal data).
+
+### Android file (APK) without a laptop: GitHub
+
+`.github/workflows/build-apk.yml` builds the app on GitHub's computers on every change to `main`
+(or *Actions → Build Android app → Run workflow*) and puts the APK under
+[Releases](https://github.com/waikangloh-cloud/Matrix/releases). It is signed with a test key:
+fine for installing yourself, not for Google Play. An APK does not work on iPhone.
+
+### Android file with a computer: Expo
 
 1. Create a free account at <https://expo.dev>.
 2. Run `npm run build:apk` and answer the questions. Expo builds it online (free plan: 15 Android builds a month, there may be a queue).
@@ -118,9 +142,8 @@ Google is introducing Android developer verification, with a global rollout from
 New personal accounts must run a closed test with at least 12 testers for 14 days in a row before the app can go public.
 **iPhone App Store:** US$99 a year.
 
-Before a first release, choose your final app ID (`com.edusynctech.matrixspace` in `app.json`; Play does not let you change it later) and replace the icons in `assets/images`.
-
-**Do not publish this demo publicly.** Anyone can see its accounts and codes. A public app needs a server and a privacy policy first (MC letters and location are personal data).
+Before a first release, choose your final app ID (`com.edusynctech.matrixspace` in `app.json`; Play does not let you change it later).
+The icons are a simple placeholder design: to use your group's logo, replace the images in `assets/images` and `web-app`.
 
 ## 6. Next step: a real server
 

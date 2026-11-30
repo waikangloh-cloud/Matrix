@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
-import { Button, Field, Notice, Screen, Title } from '@/components/ui';
+import { Button, Field, Muted, Notice, Screen, Title } from '@/components/ui';
 import { CONFIG } from '@/constants/config';
 import { useApp } from '@/data/store';
 import type { Role } from '@/data/types';
@@ -23,6 +23,7 @@ export default function LoginScreen() {
   return (
     <Screen>
       <Title>{role === 'student' ? 'Student sign in' : 'Lecturer sign in'}</Title>
+      {CONFIG.showTestTools && <Muted>Demo app: use a demo account, never a real password.</Muted>}
       <Field
         label={role === 'student' ? 'Matric number' : 'Staff ID'}
         value={id}

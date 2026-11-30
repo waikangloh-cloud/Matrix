@@ -45,7 +45,8 @@
     "typecheck": "tsc --noEmit",
     "doctor": "npx expo-doctor",
     "build:apk": "npx eas-cli@latest build --platform android --profile preview",
-    "preview:web": "node scripts/build-preview.mjs"
+    "preview:web": "node scripts/build-preview.mjs",
+    "build:web-app": "node scripts/build-web-app.mjs"
   },
   "private": true
 }
