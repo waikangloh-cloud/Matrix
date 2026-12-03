@@ -1,64 +1,51 @@
-// Student: attendance records.
-import { StyleSheet, Text, View } from 'react-native';
-
-import { Body, Card, Muted, Row, Screen, StatusBadge, Title } from '@/components/ui';
+// Student: attendance records for every lecture that has a status.
+import { Body, Card, Muted, Screen, StatusBadge, StatusTiles, Title } from '@/components/ui';
 import { STATUS_STYLE } from '@/constants/colors';
-import { LECTURES } from '@/data/sample-data';
 import { useApp } from '@/data/store';
-import type { AttendanceRecord, AttendanceStatus } from '@/data/types';
-import { formatDate } from '@/logic/dates';
-import { summarise } from '@/logic/records';
+import type { AttendanceStatus, Classroom, Lecture } from '@/data/types';
+import { useNow } from '@/hooks/use-now';
+import { classTitle } from '@/logic/classroom';
+import { byTime, formatDate } from '@/logic/dates';
+import { statusOf, summarise } from '@/logic/records';
 
-const lectureOf = (record: AttendanceRecord) => LECTURES.find((l) => l.id === record.lectureId);
-
-// Newest day first; within a day, in class order.
-function byNewest(a: AttendanceRecord, b: AttendanceRecord) {
-  return b.date.localeCompare(a.date) || (lectureOf(a)?.start ?? '').localeCompare(lectureOf(b)?.start ?? '');
-}
+type Entry = { classroom: Classroom; lecture: Lecture; status: AttendanceStatus; note?: string };
 
 export default function RecordsScreen() {
   const { user, data } = useApp();
+  const now = new Date(useNow(30_000));
   if (!user) return null;
 
-  const mine = data.records.filter((r) => r.studentId === user.id).sort(byNewest);
-  const { counts, rate } = summarise(mine);
+  // Lectures still to come have no status yet. Ended lectures without a record count as absent.
+  const entries: Entry[] = [];
+  for (const classroom of data.classrooms.filter((c) => c.studentIds.includes(user.id))) {
+    for (const lecture of classroom.lectures) {
+      const { status, note } = statusOf(data.records, user.id, lecture, now, data.sessions[lecture.id]);
+      if (status) entries.push({ classroom, lecture, status, note });
+    }
+  }
+  entries.sort((a, b) => byTime(b.lecture, a.lecture)); // newest first
+  const { counts, rate } = summarise(entries);
 
   return (
     <Screen>
       <Card>
         <Title>{rate === null ? 'No rate yet' : `${rate}% attendance`}</Title>
-        <Muted>Present ÷ (present + absent). MC and pending classes are not counted.</Muted>
+        <Muted>Present ÷ (present + absent). MC and pending lectures are not counted.</Muted>
       </Card>
 
-      <Row>
-        {(Object.keys(STATUS_STYLE) as AttendanceStatus[]).map((status) => {
-          const { label, color, textColor } = STATUS_STYLE[status];
-          return (
-            <View key={status} style={[styles.tile, { backgroundColor: color }]}>
-              <Text style={[styles.count, { color: textColor }]}>{counts[status]}</Text>
-              <Text style={[styles.label, { color: textColor }]}>{label}</Text>
-            </View>
-          );
-        })}
-      </Row>
+      <StatusTiles counts={counts} />
 
-      {mine.length === 0 && <Muted>No records yet.</Muted>}
-      {mine.map((record) => (
-        <Card key={`${record.lectureId}-${record.date}`} accent={STATUS_STYLE[record.status].color}>
-          <Body>{lectureOf(record)?.subject}</Body>
+      {entries.length === 0 && <Muted>No records yet.</Muted>}
+      {entries.map(({ classroom, lecture, status, note }) => (
+        <Card key={lecture.id} accent={STATUS_STYLE[status].color}>
+          <Body>{classTitle(classroom)}</Body>
           <Muted>
-            {formatDate(record.date)} · {lectureOf(record)?.start}
+            {formatDate(lecture.date)} · {lecture.start}
           </Muted>
-          <StatusBadge status={record.status} />
-          {record.note && <Muted>{record.note}</Muted>}
+          <StatusBadge status={status} />
+          {note && <Muted>{note}</Muted>}
         </Card>
       ))}
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  tile: { flexGrow: 1, flexBasis: '45%', padding: 12, borderRadius: 12 },
-  count: { fontSize: 26, fontWeight: '800' },
-  label: { fontSize: 13, fontWeight: '600' },
-});

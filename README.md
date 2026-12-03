@@ -31,44 +31,67 @@ You need a laptop and a phone.
 
 ## 2. Try every function
 
-Password for every demo account: `demo123`. Students: `S001`, `S002`, `S003`. Lecturer: `L001`.
-The one-time sign-in code is shown on screen.
+Sign in with an email and a one-time code. There is no password, and the app never asks for your real MOE password.
+Use a **demo account** only (on the sign-in screen, tap *Fill in demo student* or *Fill in demo lecturer*):
+
+| Account | Email | Details found automatically |
+|---|---|---|
+| Student 1, 2, 3 | `student1@moe-demo.example`, `student2@…`, `student3@…` | Name, class F4T17 |
+| Lecturer | `lecturer1@moe-demo.example` | Name, lecturer |
+
+The one-time code is shown on screen (no email is sent). The role comes from the account, so there is no "choose your role" screen.
+
+### Lecturer
+
+1. Sign in. You already have three sample classrooms. To make your own: *New classroom* → subject, class, colour → *Create classroom*.
+2. *Add lectures*: pick the first day, start and end time (24-hour, like `08:00`), the venue, and how many weeks in a row → *Add to schedule*.
+3. Stand in the lecture hall and tap *Set hall to where I am*. Students must be within 100 m to be marked present.
+4. *Share classroom link*: the phone's share sheet opens (or the link is copied). Send it to your class chat.
+5. Tap a lecture → *Start attendance*. The code changes every 15 seconds.
+   *Show on slide* shows it in very large digits for a projector.
+6. The lecture page lists every student with a coloured status. *Approve* or *Reject* the yellow ones.
+   *End attendance* marks everyone who did not check in as absent.
+7. On the classroom page, *Students* shows one coloured circle per lecture for each student (the dashboard).
+
+### Student
+
+1. Open the link from your lecturer. If you are not signed in, sign in: you come straight back to the join page, then tap *Join classroom*.
+   If you cannot tap the link, paste it into *Join a classroom* on the Classes tab.
+2. The classroom shows its schedule. Tap a lecture, type the code from the lecturer's slide and tap *Send*.
+3. Colours: **green** Present · **yellow** Pending verification · **red** Absent · **blue** MC submitted.
+4. *Records* shows your attendance rate. *MC & Absence*: add a photo and details → *Submit MC* (pick a day that has a lecture; the lectures turn blue).
 
 ### With one phone
 
-1. Lecturer: tap a class → *Set hall to where I am* → *Start attendance*. Then sign out (Account tab).
-2. `S001`: tap the same class → *Show current code* → type it → *Send*. You should get green (Present).
-   If indoor GPS is weak you get yellow (Pending), which the lecturer can approve.
-3. Account → *Move hall 5 km away*. Sign out, sign in as `S002` and check in: it is blocked.
-4. `S003`: *MC & Absence* → add a photo and details → *Submit MC*. Pick a **weekday** as the first day,
-   because there are no classes at weekends. The classes turn blue in *Records*.
-5. Lecturer: open the class → *End attendance*. Students with no record turn red (Absent).
-
-*Reset demo data* (Account tab) starts over.
+Do both roles on the same phone and sign out in between (Account tab). On the student's check-in screen the *Demo only* box has *Show current code* so you can type the code without a second phone.
+On the lecturer's classroom page, *Add sample students (demo)* fills the list with the three sample students.
+*Move hall 5 km away (test blocking)* shows how far-away check-ins are blocked.
 
 ### With two phones
 
-The lecturer's phone shows the code and a student's phone types it in. The phones do not share data, so:
+The classroom link contains the schedule, the hall and the classroom's secret. The code is worked out from the secret, the lecture and the time, so both phones show the same code **without a server**. Both phones need automatic date and time.
 
-- on the student's phone, also use *Account → Set hall to where I am*;
-- both phones need automatic date and time;
-- the lecturer will not see that student's check-in.
+- Changed the schedule or the hall? Share the link again. Students open it and tap *Update classroom*.
+- The lecturer's list does **not** show check-ins made on other phones (that needs the online database, see section 6).
+
+*Reset demo data* (Account tab) starts over.
 
 ### Preview page (browser only, nothing to install)
 
 `npm run preview:web` builds the whole app as one web page, `dist-preview/matrixspace-preview.html`.
 It is for trying the screens on a phone. It is **not** the installable app:
-the location is pretend (the hall is already set, so check-in shows Present at once),
-and *Move hall 5 km away* shows blocking.
+the location is pretend (the hall is already set, so check-in shows Present at once).
 
 ## 3. What is real and what is simulated
 
 | Function | In this version |
 |---|---|
-| Role sign-in | Demo accounts written in the code, not real matriculation logins |
-| One-time code | Shown on screen. No SMS or email is sent |
-| Timetable | Sample classes: edit `src/data/sample-data.ts` |
-| Changing class code | Changes every 30 s. Not secure yet, because the secret is inside the app |
+| Sign-in | Email + one-time code, demo accounts only. The details come from a list in the code, not from MOE. The app never asks for an MOE password |
+| One-time code | Shown on screen. No email is sent |
+| Classrooms and schedule | Real: lecturers create classrooms and add lectures. Saved on that phone |
+| Classroom link | Carries the classroom to the student's phone. Needs no server |
+| Changing class code | Every 15 s (the previous code still works 5 s longer). Not secure yet, because the secret travels inside the link |
+| Lecturer's dashboard | Shows only students who joined or checked in on the same phone. Other phones need a database |
 | GPS check | Uses real GPS. Blocks far-away locations. Fake GPS is detected only by the Android app, not the web app. Unsure results are Pending. It cannot tell rooms or floors apart |
 | Campus Wi-Fi check | **Not built** |
 | MC letters and records | Saved on that phone only |
@@ -78,14 +101,14 @@ and *Move hall 5 km away* shows blocking.
 | Folder | What is inside |
 |---|---|
 | `src/app` | Screens (each file is one screen; `_layout.tsx` files set up navigation) |
-| `src/logic` | The rules: class code, location check, check-in, records |
+| `src/logic` | The rules: class code, class links, location check, check-in, records, dates |
 | `src/data` | Data types, sample data and `store.tsx` (the demo "backend") |
-| `src/components` | Shared buttons, cards and class boxes |
+| `src/components` | Shared buttons, cards, status colours and class boxes |
 | `src/constants` | Settings (`config.ts`) and colours |
 | `scripts` | Builds the web app and the browser preview page |
 | `web-app` | Home Screen icons for the web app |
 
-Reading order: `data/types.ts` → `logic/check-in.ts` → `logic/attendance-code.ts` → `app/check-in/[lectureId].tsx` → `data/store.tsx`.
+Reading order: `data/types.ts` → `logic/attendance-code.ts` → `logic/check-in.ts` → `logic/share-link.ts` → `app/check-in/[lectureId].tsx` → `data/store.tsx`.
 
 After editing, run `npm run typecheck` and `npm run lint`.
 
@@ -110,7 +133,10 @@ On iPhone:
 2. Tap **Share** (it may be inside the page menu button).
 3. Tap **Add to Home Screen** (scroll down if you do not see it).
 4. Switch on **Open as Web App** if shown, then tap **Add**.
-5. Use the new **MatrixSpace** icon. Sign in and set the hall there. Allow location, with *Precise Location* on.
+5. Use the new **MatrixSpace** icon. Sign in with a demo email. Lecturers set the hall there. Allow location, with *Precise Location* on.
+
+**iPhone tip:** a link tapped in WhatsApp opens in Safari, and the Home Screen app keeps its own separate data.
+Easiest: add the app to the Home Screen first, then **copy** the classroom link and paste it into *Join a classroom* on the Classes tab.
 
 It needs internet to open. It is not an App Store app.
 
@@ -119,7 +145,7 @@ One-time setting: *Settings → Pages → Build and deployment → Source: **Git
 `npm run build:web-app` builds the same files into `dist-web/`.
 
 **It is a public demo:** anyone with the link can open it. What people type stays on their own phone.
-Do not use it for real attendance, because the demo accounts and class codes can be worked out from the code.
+Do not use it for real attendance, because the demo accounts can be read in the code and anyone with a classroom link can work out its codes.
 A real app needs a server and a privacy policy first (MC letters and location are personal data).
 
 ### Android file (APK) without a laptop: GitHub
@@ -147,4 +173,4 @@ The icons are a simple placeholder design: to use your group's logo, replace the
 
 ## 6. Next step: a real server
 
-Replace the functions in `src/data/store.tsx` with a server such as Supabase: real accounts, codes made and checked on the server, MC photos stored online, records shared between phones, and a campus Wi-Fi check.
+Replace the functions in `src/data/store.tsx` with a server such as Supabase: real MOE accounts (the server looks up the name and class and emails the code), classrooms and schedules stored online, codes made and checked on the server (so the secret never leaves it), MC photos stored online, the lecturer's dashboard updating live as students check in, and a campus Wi-Fi check.

@@ -7,13 +7,8 @@ export default function WelcomeScreen() {
     <Screen>
       <Title>MatrixSpace</Title>
       <Muted>Innovating Education for a Better Future · EduSync Technologies</Muted>
-      <Body>Choose your role to sign in.</Body>
-      <Button title="I am a Student" onPress={() => router.push({ pathname: '/login', params: { role: 'student' } })} />
-      <Button
-        title="I am a Lecturer"
-        variant="secondary"
-        onPress={() => router.push({ pathname: '/login', params: { role: 'lecturer' } })}
-      />
+      <Body>Sign in or register with your official MOE email. Your name and details are found automatically.</Body>
+      <Button title="Sign in with MOE email" onPress={() => router.push('/login')} />
     </Screen>
   );
 }

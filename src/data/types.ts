@@ -1,16 +1,34 @@
 // The shapes of the app's data. A real database would have a table for each.
 export type Role = 'student' | 'lecturer';
 
-export type User = { id: string; name: string; role: Role; password: string };
+// A person registered with the school. In this demo the list is in sample-data.ts;
+// a real app would read the person's MOE account instead.
+export type User = { id: string; email: string; name: string; role: Role; className?: string };
 
+export type Coordinates = { latitude: number; longitude: number };
+
+// One lecture on one day. The id is unique across the whole app, for example "k3j9x2ab-1".
 export type Lecture = {
   id: string;
-  subject: string;
-  color: string;
-  day: 1 | 2 | 3 | 4 | 5; // 1 = Monday
+  date: string; // "2026-12-03"
   start: string; // "08:00"
   end: string;
   venue: string;
+};
+
+// A virtual classroom: one subject taught to one class by one lecturer.
+export type Classroom = {
+  id: string;
+  subject: string; // "Mathematics Lecture"
+  className: string; // "F4T17"
+  color: string;
+  lecturerId: string;
+  lecturerName: string;
+  secret: string; // makes the attendance code. Demo only: a real server keeps this to itself
+  hall: Coordinates | null;
+  lectures: Lecture[];
+  studentIds: string[]; // who joined (on this phone)
+  rev: number; // goes up each time the lecturer changes the classroom
 };
 
 export type AttendanceStatus = 'present' | 'pending' | 'absent' | 'mc';
@@ -18,7 +36,6 @@ export type AttendanceStatus = 'present' | 'pending' | 'absent' | 'mc';
 export type AttendanceRecord = {
   studentId: string;
   lectureId: string;
-  date: string; // "2026-11-30"
   status: AttendanceStatus;
   note?: string;
 };
@@ -37,11 +54,8 @@ export type McSubmission = {
 export type BlockedAttempt = {
   studentId: string;
   lectureId: string;
-  date: string;
   time: string;
   reason: string;
 };
-
-export type Coordinates = { latitude: number; longitude: number };
 
 export type SessionState = 'open' | 'closed';

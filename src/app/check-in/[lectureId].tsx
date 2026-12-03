@@ -2,17 +2,19 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
+import { HallTools } from '@/components/hall-tools';
+import { HomeLink } from '@/components/home-link';
 import { LectureBox } from '@/components/lecture-box';
 import { Body, Button, Card, Field, Muted, Notice, Screen, StatusBadge, type Message } from '@/components/ui';
 import { CONFIG } from '@/constants/config';
-import { LECTURES } from '@/data/sample-data';
-import { sessionKey, useApp } from '@/data/store';
+import { useApp } from '@/data/store';
 import { useNow } from '@/hooks/use-now';
 import { codeFor, isCodeValid, secondsLeft } from '@/logic/attendance-code';
 import { judgeCheckIn, whyCannotCheckIn } from '@/logic/check-in';
-import { dateKey, formatTime, isClassNow } from '@/logic/dates';
+import { findLecture } from '@/logic/classroom';
+import { formatTime, isClassNow } from '@/logic/dates';
 import { getPosition } from '@/logic/get-position';
-import { findRecord } from '@/logic/records';
+import { findRecord, statusOf } from '@/logic/records';
 
 export default function CheckInScreen() {
   const { lectureId } = useLocalSearchParams<{ lectureId: string }>();
@@ -23,26 +25,27 @@ export default function CheckInScreen() {
   const [showCode, setShowCode] = useState(false);
   const now = useNow(500);
 
-  const lecture = LECTURES.find((l) => l.id === lectureId);
-  if (!user || !lecture) {
+  const found = findLecture(data.classrooms, lectureId);
+  if (!user || !found || !found.classroom.studentIds.includes(user.id)) {
     return (
       <Screen>
-        <Body>Class not found.</Body>
+        <Body>Lecture not found.</Body>
       </Screen>
     );
   }
 
-  const today = dateKey(new Date(now));
-  const record = findRecord(data.records, user.id, lecture.id, today);
+  const { classroom, lecture } = found;
+  const studentId = user.id;
+  const record = findRecord(data.records, studentId, lecture.id);
+  const { status } = statusOf(data.records, studentId, lecture, new Date(now), data.sessions[lecture.id]);
   const outsideClassTime = !CONFIG.allowCheckInAnyTime && !isClassNow(lecture, new Date(now));
   const blocker =
-    whyCannotCheckIn(record?.status, data.sessions[sessionKey(lecture.id, today)]) ??
-    (outsideClassTime ? 'You can only check in while this class is on.' : null);
+    whyCannotCheckIn(record?.status, data.sessions[lecture.id]) ??
+    (outsideClassTime ? 'You can only check in while this lecture is on.' : null);
 
   async function send() {
-    if (!user || !lecture) return;
     const pressedAt = Date.now(); // the code is judged at the moment Send is pressed
-    if (!isCodeValid(code, lecture.id, pressedAt)) {
+    if (!isCodeValid(code, classroom.secret, lecture.id, pressedAt)) {
       setMessage({ tone: 'error', text: 'That code is wrong or has expired. Check the lecturer’s screen.' });
       return;
     }
@@ -50,8 +53,8 @@ export default function CheckInScreen() {
     setSending(true);
     setMessage(null);
     const position = await getPosition();
-    const result = judgeCheckIn(data.hall, position, CONFIG.hallRadiusMeters);
-    const entry = { studentId: user.id, lectureId: lecture.id, date: dateKey(new Date(pressedAt)) };
+    const result = judgeCheckIn(classroom.hall, position, CONFIG.hallRadiusMeters);
+    const entry = { studentId, lectureId: lecture.id };
 
     if (result.accepted) {
       addRecord({ ...entry, status: result.status, note: result.message });
@@ -72,12 +75,16 @@ export default function CheckInScreen() {
 
   return (
     <Screen>
-      <LectureBox lecture={lecture}>{record && <StatusBadge status={record.status} />}</LectureBox>
+      <HomeLink />
+      <LectureBox classroom={classroom} lecture={lecture}>
+        {status && <StatusBadge status={status} />}
+      </LectureBox>
 
       {blocker ? (
         !message && <Notice tone="info">{blocker}</Notice>
       ) : (
         <>
+          <Muted>Type the code shown on your lecturer’s slide. It changes every {CONFIG.codePeriodSeconds} seconds.</Muted>
           <Field label="Class code" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} />
           <Button title="Send" onPress={send} disabled={code.length !== 6} loading={sending} />
           <Muted>
@@ -95,10 +102,11 @@ export default function CheckInScreen() {
           <Muted>Demo only: lets you test with one phone.</Muted>
           {showCode && (
             <Body>
-              Current code: {codeFor(lecture.id, now)} ({secondsLeft(now)} s left)
+              Current code: {codeFor(classroom.secret, lecture.id, now)} ({secondsLeft(now)} s left)
             </Body>
           )}
           <Button variant="secondary" title={showCode ? 'Hide code' : 'Show current code'} onPress={() => setShowCode(!showCode)} />
+          <HallTools classroom={classroom} />
         </Card>
       )}
     </Screen>

@@ -27,7 +27,32 @@ export function formatTime(date: Date) {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 
+// True for a real date written as 2026-12-03 (and false for 2026-02-31).
+export function isDateKey(text: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) && dateKey(fromKey(text)) === text;
+}
+
+// True for a time written as 08:00 (24-hour clock).
+export function isTime(text: string) {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(text);
+}
+
+function at(lecture: Lecture, time: string) {
+  const [hours, minutes] = time.split(':').map(Number);
+  const result = fromKey(lecture.date);
+  result.setHours(hours, minutes, 0, 0);
+  return result;
+}
+
 export function isClassNow(lecture: Lecture, now: Date) {
-  const time = formatTime(now);
-  return now.getDay() === lecture.day && time >= lecture.start && time < lecture.end;
+  return now >= at(lecture, lecture.start) && now < at(lecture, lecture.end);
+}
+
+export function hasEnded(lecture: Lecture, now: Date) {
+  return now >= at(lecture, lecture.end);
+}
+
+// For sorting: earliest first.
+export function byTime(a: Lecture, b: Lecture) {
+  return a.date.localeCompare(b.date) || a.start.localeCompare(b.start);
 }

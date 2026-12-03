@@ -6,8 +6,8 @@ import { getPosition } from '@/logic/get-position';
 
 import { Button, Muted } from './ui';
 
-// Saves the phone's current position as the centre of the lecture hall.
-export function SetHallButton() {
+// Saves the phone's current position as the centre of this classroom's lecture hall.
+export function SetHallButton({ classroomId }: { classroomId: string }) {
   const { setHall } = useApp();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -22,7 +22,7 @@ export function SetHallButton() {
       return;
     }
     const { latitude, longitude, accuracy } = position.reading;
-    setHall({ latitude, longitude });
+    setHall(classroomId, { latitude, longitude });
     if (CONFIG.simulateLocation) setMessage('Hall location saved (pretend location in this preview).');
     else if (accuracy === null) setMessage('Hall location saved.');
     else setMessage(`Hall location saved (GPS accuracy about ${Math.round(accuracy)} m).`);

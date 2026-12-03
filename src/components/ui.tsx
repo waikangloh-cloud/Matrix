@@ -134,6 +134,36 @@ export function StatusBadge({ status }: { status: AttendanceStatus }) {
   );
 }
 
+// A small coloured circle: one lecture's status. A grey outline means nothing yet.
+export function StatusDot({ status, label }: { status: AttendanceStatus | null; label: string }) {
+  const colors = useColors();
+  const color = status ? STATUS_STYLE[status].color : colors.border;
+  return (
+    <View
+      accessibilityRole="image"
+      accessibilityLabel={label}
+      style={[styles.dot, { borderColor: color }, status ? { backgroundColor: color } : null]}
+    />
+  );
+}
+
+// Big counts, one tile for each status.
+export function StatusTiles({ counts }: { counts: Record<AttendanceStatus, number> }) {
+  return (
+    <Row>
+      {(Object.keys(STATUS_STYLE) as AttendanceStatus[]).map((status) => {
+        const { label, color, textColor } = STATUS_STYLE[status];
+        return (
+          <View key={status} style={[styles.tile, { backgroundColor: color }]}>
+            <Text style={[styles.count, { color: textColor }]}>{counts[status]}</Text>
+            <Text style={[styles.tileLabel, { color: textColor }]}>{label}</Text>
+          </View>
+        );
+      })}
+    </Row>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: { padding: 16, gap: 12, paddingBottom: 40, width: '100%', maxWidth: 640, alignSelf: 'center' },
   card: { padding: 14, gap: 8, borderRadius: 12, borderWidth: 1 },
@@ -148,4 +178,8 @@ const styles = StyleSheet.create({
   input: { fontSize: 18, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 },
   badge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20, borderWidth: 1, borderColor: '#ffffff' },
   badgeText: { fontSize: 13, fontWeight: '700' },
+  dot: { width: 18, height: 18, borderRadius: 9, borderWidth: 2 },
+  tile: { flexGrow: 1, flexBasis: '45%', padding: 12, borderRadius: 12 },
+  count: { fontSize: 26, fontWeight: '800' },
+  tileLabel: { fontSize: 13, fontWeight: '600' },
 });

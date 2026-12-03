@@ -1,57 +1,69 @@
-// SAMPLE DATA ONLY. Replace with your real classes, or load them from a server later.
+// SAMPLE DATA ONLY. A real version reads people from the school's accounts and classes
+// from the lecturers who create them.
+import { CONFIG, SIMULATED_SPOT } from '@/constants/config';
 import { addDays, dateKey } from '@/logic/dates';
 
-import type { AttendanceRecord, AttendanceStatus, Lecture, User } from './types';
+import type { AttendanceRecord, AttendanceStatus, Classroom, User } from './types';
 
+// These emails end in ".example", a name that can never belong to a real website.
 export const USERS: User[] = [
-  { id: 'S001', name: 'Demo Student 1', role: 'student', password: 'demo123' },
-  { id: 'S002', name: 'Demo Student 2', role: 'student', password: 'demo123' },
-  { id: 'S003', name: 'Demo Student 3', role: 'student', password: 'demo123' },
-  { id: 'L001', name: 'Demo Lecturer', role: 'lecturer', password: 'demo123' },
+  { id: 'S001', email: 'student1@moe-demo.example', name: 'Demo Student 1', role: 'student', className: 'F4T17' },
+  { id: 'S002', email: 'student2@moe-demo.example', name: 'Demo Student 2', role: 'student', className: 'F4T17' },
+  { id: 'S003', email: 'student3@moe-demo.example', name: 'Demo Student 3', role: 'student', className: 'F4T17' },
+  { id: 'L001', email: 'lecturer1@moe-demo.example', name: 'Demo Lecturer', role: 'lecturer' },
 ];
 
 export const STUDENTS = USERS.filter((user) => user.role === 'student');
+export const DEMO_STUDENT_EMAIL = USERS[0].email;
+export const DEMO_LECTURER_EMAIL = USERS[3].email;
 
-const SUBJECTS = {
-  math: { subject: 'Mathematics', color: '#b8470a' },
-  chem: { subject: 'Chemistry', color: '#0b7285' },
-  phys: { subject: 'Physics', color: '#6741d9' },
-  comp: { subject: 'Computer Science', color: '#a61e4d' },
-  eng: { subject: 'English', color: '#495867' },
-};
+type Seed = { id: string; subject: string; color: string; venue: string; start: string; end: string; daysFromToday: number[] };
 
-function lecture(day: Lecture['day'], key: keyof typeof SUBJECTS, start: string, end: string, venue: string): Lecture {
-  return { id: `${day}-${key}`, day, start, end, venue, ...SUBJECTS[key] };
-}
-
-export const LECTURES: Lecture[] = [
-  lecture(1, 'math', '08:00', '10:00', 'Lecture Hall A'),
-  lecture(1, 'chem', '10:00', '12:00', 'Lecture Hall B'),
-  lecture(1, 'phys', '14:00', '16:00', 'Lecture Hall A'),
-  lecture(2, 'comp', '08:00', '10:00', 'Computer Lab 1'),
-  lecture(2, 'eng', '10:00', '12:00', 'Tutorial Room 3'),
-  lecture(2, 'math', '14:00', '15:00', 'Lecture Hall A'),
-  lecture(3, 'phys', '08:00', '10:00', 'Lecture Hall B'),
-  lecture(3, 'chem', '10:00', '12:00', 'Chemistry Lab'),
-  lecture(3, 'comp', '14:00', '16:00', 'Computer Lab 1'),
-  lecture(4, 'math', '08:00', '10:00', 'Lecture Hall A'),
-  lecture(4, 'eng', '10:00', '12:00', 'Tutorial Room 3'),
-  lecture(4, 'chem', '14:00', '15:00', 'Lecture Hall B'),
-  lecture(5, 'phys', '08:00', '10:00', 'Lecture Hall A'),
-  lecture(5, 'comp', '10:00', '12:00', 'Computer Lab 1'),
+const SEEDS: Seed[] = [
+  { id: 'math-f4t17', subject: 'Mathematics Lecture', color: '#b8470a', venue: 'Lecture Hall A', start: '08:00', end: '10:00', daysFromToday: [-14, -7, 0, 7, 14] },
+  { id: 'chem-f4t17', subject: 'Chemistry Lecture', color: '#0b7285', venue: 'Lecture Hall B', start: '10:00', end: '12:00', daysFromToday: [-11, -4, 0, 3, 10] },
+  { id: 'eng-f4t17', subject: 'English Lecture', color: '#495867', venue: 'Tutorial Room 3', start: '14:00', end: '15:00', daysFromToday: [-9, -2, 5, 12] },
 ];
 
-// Made-up history for the past week, so the Records screen shows all four colours.
-export function sampleRecords(today: Date): AttendanceRecord[] {
-  const pattern: AttendanceStatus[] = ['present', 'present', 'absent', 'present', 'mc', 'present', 'pending', 'present'];
+// Three ready-made classrooms with lectures around today, so there is always something to try.
+export function seedClassrooms(today: Date): Classroom[] {
+  // The phone preview starts with the hall already set, so check-in works straight away.
+  const hall = CONFIG.simulateLocation ? SIMULATED_SPOT : null;
+  return SEEDS.map((seed) => ({
+    id: seed.id,
+    subject: seed.subject,
+    className: 'F4T17',
+    color: seed.color,
+    lecturerId: 'L001',
+    lecturerName: 'Demo Lecturer',
+    secret: `${seed.id.replace(/-/g, '')}demo`,
+    hall,
+    rev: 1,
+    studentIds: STUDENTS.map((student) => student.id),
+    lectures: seed.daysFromToday.map((days, index) => ({
+      id: `${seed.id}-${index + 1}`,
+      date: dateKey(addDays(today, days)),
+      start: seed.start,
+      end: seed.end,
+      venue: seed.venue,
+    })),
+  }));
+}
+
+// Made-up history for the lectures before today, so the screens show all four colours.
+export function sampleRecords(classrooms: Classroom[], today: Date): AttendanceRecord[] {
+  const pattern: AttendanceStatus[] = ['present', 'absent', 'present', 'mc', 'present', 'pending', 'present', 'present'];
+  const todayKey = dateKey(today);
   const records: AttendanceRecord[] = [];
-  for (let daysAgo = 1; daysAgo <= 7; daysAgo++) {
-    const date = addDays(today, -daysAgo);
-    for (const item of LECTURES.filter((l) => l.day === date.getDay())) {
-      for (const student of STUDENTS) {
-        const status = pattern[records.length % pattern.length];
-        records.push({ studentId: student.id, lectureId: item.id, date: dateKey(date), status, note: 'Sample data' });
-      }
+  let pastLectures = 0;
+  for (const classroom of classrooms) {
+    for (const lecture of classroom.lectures) {
+      if (lecture.date >= todayKey) continue;
+      classroom.studentIds.forEach((studentId, index) => {
+        const status = pattern[(pastLectures + 2 * index) % pattern.length];
+        records.push({ studentId, lectureId: lecture.id, status, note: 'Sample data' });
+      });
+      pastLectures++;
     }
   }
   return records;

@@ -15,11 +15,15 @@ export default function McScreen() {
   if (!user) return null;
   if (user.role === 'student') return <StudentMc studentId={user.id} />;
 
+  // Lecturers read the MC letters of students in their own classrooms.
+  const myStudents = new Set(data.classrooms.filter((c) => c.lecturerId === user.id).flatMap((c) => c.studentIds));
+  const received = data.mcs.filter((mc) => myStudents.has(mc.studentId));
+
   return (
     <Screen>
       <Title>MC letters received</Title>
-      {data.mcs.length === 0 && <Muted>No MC letters yet.</Muted>}
-      {data.mcs.map((mc) => (
+      {received.length === 0 && <Muted>No MC letters yet.</Muted>}
+      {received.map((mc) => (
         <McCard key={mc.id} mc={mc} />
       ))}
     </Screen>
