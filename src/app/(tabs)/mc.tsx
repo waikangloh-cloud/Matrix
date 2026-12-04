@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { Image, StyleSheet } from 'react-native';
 
 import { Body, Button, Card, Chip, Field, Muted, Notice, Row, Screen, Title, type Message } from '@/components/ui';
-import { USERS } from '@/data/sample-data';
 import { useApp } from '@/data/store';
 import type { McSubmission } from '@/data/types';
 import { addDays, dateKey, formatDate } from '@/logic/dates';
@@ -115,7 +114,8 @@ function StudentMc({ studentId }: { studentId: string }) {
 }
 
 function McCard({ mc }: { mc: McSubmission }) {
-  const student = USERS.find((u) => u.id === mc.studentId);
+  const { people } = useApp();
+  const student = people.find((u) => u.id === mc.studentId);
   return (
     <Card>
       <Body>

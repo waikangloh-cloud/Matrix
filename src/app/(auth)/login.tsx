@@ -5,6 +5,7 @@ import { Button, Field, Muted, Notice, Screen, Title } from '@/components/ui';
 import { CONFIG } from '@/constants/config';
 import { DEMO_LECTURER_EMAIL, DEMO_STUDENT_EMAIL } from '@/data/sample-data';
 import { useApp } from '@/data/store';
+import { googleSignInReady } from '@/logic/google-sign-in';
 
 export default function LoginScreen() {
   const { startSignIn } = useApp();
@@ -20,7 +21,11 @@ export default function LoginScreen() {
   return (
     <Screen>
       <Title>Sign in</Title>
-      <Muted>Use your official MOE email. The first time you sign in, this also registers you.</Muted>
+      <Muted>
+        {googleSignInReady()
+          ? 'Demo accounts only. To use your real MOE account, go back and tap “Sign in with MOE account”.'
+          : 'Use your official MOE email. The first time you sign in, this also registers you.'}
+      </Muted>
       {CONFIG.showTestTools && <Muted>Demo app: use a demo account. Never type a real email or password.</Muted>}
       <Field
         label="MOE email"

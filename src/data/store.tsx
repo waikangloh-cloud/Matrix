@@ -10,6 +10,8 @@ import { byTime } from '@/logic/dates';
 import { applyMc, markAbsentees, saveRecord } from '@/logic/records';
 
 import { sampleRecords, seedClassrooms, STUDENTS, USERS } from './sample-data';
+import type { MoeProfile } from '@/logic/google-token';
+
 import type {
   AttendanceRecord,
   BlockedAttempt,
@@ -17,11 +19,14 @@ import type {
   Coordinates,
   Lecture,
   McSubmission,
+  Role,
   SessionState,
+  User,
 } from './types';
 
 type Data = {
   userId: string | null;
+  accounts: User[]; // people who signed in with a real MOE account on this phone
   classrooms: Classroom[];
   records: AttendanceRecord[];
   mcs: McSubmission[];
@@ -38,7 +43,22 @@ const OLD_KEYS = ['matrixspace-demo-v1'];
 function freshData(): Data {
   const today = new Date();
   const classrooms = seedClassrooms(today);
-  return { userId: null, classrooms, records: sampleRecords(classrooms, today), mcs: [], blocked: [], sessions: {} };
+  return { userId: null, accounts: [], classrooms, records: sampleRecords(classrooms, today), mcs: [], blocked: [], sessions: {} };
+}
+
+// An account saved on this phone must still look like one.
+function looksLikeAccount(value: unknown): value is User {
+  const u = value as Partial<User> | null;
+  return (
+    !!u &&
+    typeof u.id === 'string' &&
+    /^g[0-9a-f]{15}$/.test(u.id) &&
+    typeof u.email === 'string' &&
+    typeof u.name === 'string' &&
+    (u.role === 'student' || u.role === 'lecturer') &&
+    (u.className === undefined || typeof u.className === 'string') &&
+    u.source === 'google'
+  );
 }
 
 // Saved data comes back as text: use it only if it still looks right.
@@ -48,7 +68,10 @@ function readSaved(saved: string | null): Data {
     const data = JSON.parse(saved) as Partial<Data>;
     const looksRight =
       Array.isArray(data.classrooms) && Array.isArray(data.records) && Array.isArray(data.mcs) && Array.isArray(data.blocked);
-    return looksRight ? (data as Data) : freshData();
+    if (!looksRight) return freshData();
+    // Data saved before MOE sign-in existed has no accounts yet.
+    const accounts = Array.isArray(data.accounts) ? data.accounts.filter(looksLikeAccount) : [];
+    return { ...(data as Data), accounts };
   } catch {
     return freshData();
   }
@@ -65,6 +88,9 @@ function useStore() {
   // A classroom link opened before signing in. Kept only while the app is open, so the person
   // can be taken back to it after signing in.
   const [pendingJoin, setPendingJoin] = useState<string | null>(null);
+  // Someone who just signed in with an MOE account for the first time and still has to say
+  // whether they are a student or a lecturer (Google does not know that).
+  const [newMoe, setNewMoe] = useState<MoeProfile | null>(null);
 
   // Load saved data once, then save again after every change.
   useEffect(() => {
@@ -87,14 +113,18 @@ function useStore() {
   const changeClassroom = (id: string, update: (classroom: Classroom) => Classroom) =>
     change((d) => ({ classrooms: d.classrooms.map((c) => (c.id === id ? update(c) : c)) }));
 
-  const user = USERS.find((u) => u.id === data.userId) ?? null;
+  // Everyone this phone knows: the demo people and the real MOE accounts.
+  const people = [...USERS, ...data.accounts];
+  const user = people.find((u) => u.id === data.userId) ?? null;
 
   return {
     data,
+    people,
     signIn,
     user,
     pendingJoin,
     setPendingJoin,
+    newMoe,
 
     // ---- Signing in ----
 
@@ -127,6 +157,60 @@ function useStore() {
 
     signOut() {
       change(() => ({ userId: null }));
+    },
+
+    // Sign in with an MOE account that has already been checked (see google-token.ts).
+    // "resume" is a classroom link the person was opening, so the app can take them back to it.
+    signInWithMoe(profile: MoeProfile, resume?: string) {
+      if (resume) setPendingJoin(resume);
+      const id = profile.id;
+      if (data.accounts.some((a) => a.id === id)) {
+        change((d) => ({
+          accounts: d.accounts.map((a) => (a.id === id ? { ...a, email: profile.email, name: profile.name } : a)),
+          userId: id,
+        }));
+        setNewMoe(null);
+      } else {
+        setNewMoe(profile); // first time here: ask for the role and class
+      }
+    },
+
+    // The person's answer to "student or lecturer?". Google cannot tell us.
+    finishMoeProfile(input: { role: Role; className: string }) {
+      if (!newMoe) return;
+      const account: User = {
+        id: newMoe.id,
+        email: newMoe.email,
+        name: newMoe.name,
+        role: input.role,
+        className: input.role === 'student' ? input.className : undefined,
+        source: 'google',
+      };
+      change((d) => ({ accounts: [...d.accounts.filter((a) => a.id !== account.id), account], userId: account.id }));
+      setNewMoe(null);
+    },
+
+    cancelMoeProfile() {
+      setNewMoe(null);
+    },
+
+    // A person with an MOE account changes their answer to "student or lecturer?".
+    updateMoeProfile(input: { role: Role; className: string }) {
+      if (!user || user.source !== 'google') return;
+      const id = user.id;
+      change((d) => ({
+        accounts: d.accounts.map((a) =>
+          a.id === id ? { ...a, role: input.role, className: input.role === 'student' ? input.className : undefined } : a,
+        ),
+      }));
+    },
+
+    // Wipes everything this app saved on the phone: accounts, classrooms, records, MC letters.
+    eraseThisPhone() {
+      setNewMoe(null);
+      setSignIn(null);
+      setPendingJoin(null);
+      setData(freshData());
     },
 
     // ---- Classrooms (lecturer) ----
@@ -234,7 +318,7 @@ function useStore() {
     },
 
     resetData() {
-      change((d) => ({ ...freshData(), userId: d.userId }));
+      change((d) => ({ ...freshData(), userId: d.userId, accounts: d.accounts }));
     },
   };
 }

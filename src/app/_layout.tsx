@@ -1,3 +1,6 @@
+// Must load first: it reads the answer Google put in the address before anything else changes it.
+import '@/logic/google-sign-in';
+
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'react-native';

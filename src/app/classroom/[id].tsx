@@ -24,12 +24,12 @@ import {
 } from '@/components/ui';
 import { STATUS_STYLE, useColors } from '@/constants/colors';
 import { CONFIG } from '@/constants/config';
-import { USERS } from '@/data/sample-data';
 import { useApp } from '@/data/store';
 import type { AttendanceStatus, Classroom } from '@/data/types';
 import { useNow } from '@/hooks/use-now';
 import { checkLectureForm, classTitle, makeLectures, sortedLectures, studentsOf } from '@/logic/classroom';
 import { addDays, dateKey, formatDate, isClassNow } from '@/logic/dates';
+import { personTag } from '@/logic/people';
 import { statusOf, summarise } from '@/logic/records';
 import { classroomLink } from '@/logic/share-link';
 import { shareText } from '@/logic/share-text';
@@ -212,10 +212,10 @@ function AddLectures({ classroom }: { classroom: Classroom }) {
 
 // The lecturer's dashboard: every student, with one coloured circle per lecture.
 function StudentList({ classroom }: { classroom: Classroom }) {
-  const { data, addSampleStudents } = useApp();
+  const { data, addSampleStudents, people } = useApp();
   const now = new Date(useNow(15_000));
   const lectures = sortedLectures(classroom);
-  const students = studentsOf(classroom, USERS);
+  const students = studentsOf(classroom, people);
 
   return (
     <>
@@ -232,7 +232,7 @@ function StudentList({ classroom }: { classroom: Classroom }) {
           <Card key={student.id}>
             <Body>{student.name}</Body>
             <Muted>
-              {student.id} · {student.className}
+              {personTag(student)} · {student.className}
               {rate === null ? '' : ` · ${rate}% attendance`}
             </Muted>
             <Row>

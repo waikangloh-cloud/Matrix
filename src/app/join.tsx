@@ -7,6 +7,7 @@ import { CONFIG } from '@/constants/config';
 import { useApp } from '@/data/store';
 import type { Classroom } from '@/data/types';
 import { sortedLectures } from '@/logic/classroom';
+import { googleSignInReady } from '@/logic/google-sign-in';
 import { formatDate } from '@/logic/dates';
 import { openClassroom } from '@/logic/navigation';
 import { decodeClassroom } from '@/logic/share-link';
@@ -58,7 +59,7 @@ function Actions({ classroom, code }: { classroom: Classroom; code: string }) {
     // Remember the link: after signing in, the Classes screen brings the person back here.
     const signIn = () => {
       setPendingJoin(code);
-      router.push('/login');
+      router.push(googleSignInReady() ? '/welcome' : '/login');
     };
     return (
       <>

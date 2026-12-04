@@ -8,16 +8,16 @@ import { LectureBox } from '@/components/lecture-box';
 import { Body, Button, Card, Muted, Notice, Row, Screen, StatusBadge, StatusTiles, Title } from '@/components/ui';
 import { useColors } from '@/constants/colors';
 import { CONFIG } from '@/constants/config';
-import { USERS } from '@/data/sample-data';
 import { useApp } from '@/data/store';
 import { useNow } from '@/hooks/use-now';
 import { codeFor, secondsLeft } from '@/logic/attendance-code';
 import { classTitle, findLecture, studentsOf } from '@/logic/classroom';
+import { personTag } from '@/logic/people';
 import { statusOf, summarise } from '@/logic/records';
 
 export default function SessionScreen() {
   const { lectureId } = useLocalSearchParams<{ lectureId: string }>();
-  const { user, data, addRecord, openSession, closeSession, removeLecture } = useApp();
+  const { user, data, people, addRecord, openSession, closeSession, removeLecture } = useApp();
   const colors = useColors();
   const { width } = useWindowDimensions();
   const now = useNow(500);
@@ -38,7 +38,7 @@ export default function SessionScreen() {
   const code = codeFor(classroom.secret, lecture.id, now);
   const left = secondsLeft(now);
 
-  const rows = studentsOf(classroom, USERS).map((student) => ({
+  const rows = studentsOf(classroom, people).map((student) => ({
     student,
     ...statusOf(data.records, student.id, lecture, new Date(now), session),
   }));
@@ -86,7 +86,7 @@ export default function SessionScreen() {
       {rows.map(({ student, status, note }) => (
         <Card key={student.id}>
           <Body>
-            {student.name} ({student.id})
+            {student.name} ({personTag(student)})
           </Body>
           {status ? <StatusBadge status={status} /> : <Muted>Not checked in yet</Muted>}
           {note && <Muted>{note}</Muted>}

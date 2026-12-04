@@ -1,3 +1,8 @@
+// Paste the Client ID of your Google sign-in between the quotes. It looks like
+// 1234567890-abc123.apps.googleusercontent.com and it is not a secret.
+// Empty = the "Sign in with MOE account" button is hidden and only the demo accounts work.
+const GOOGLE_CLIENT_ID = '';
+
 // Settings you may want to change.
 export const CONFIG = {
   codePeriodSeconds: 15, // the attendance code changes this often
@@ -8,6 +13,11 @@ export const CONFIG = {
   // Classroom links point here when they are sent from the phone app.
   // (On the web, links use the address the web app was opened from.)
   webAppUrl: 'https://waikangloh-cloud.github.io/Matrix',
+
+  // Sign in with a real MOE account (a Google Workspace account made by DELIMa).
+  googleClientId: process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID,
+  // Only accounts whose Google domain is in this list can sign in.
+  moeDomains: ['moe-dl.edu.my', 'moe.gov.my'],
 
   // Demo options
   allowCheckInAnyTime: true, // false = students can only check in while the class is on

@@ -1,11 +1,10 @@
 import { useState } from 'react';
 
 import { Body, Button, Field, Muted, Notice, Screen, Title } from '@/components/ui';
-import { USERS } from '@/data/sample-data';
 import { useApp } from '@/data/store';
 
 export default function VerifyScreen() {
-  const { signIn, verifyCode, resendCode } = useApp();
+  const { signIn, verifyCode, resendCode, people } = useApp();
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -18,7 +17,7 @@ export default function VerifyScreen() {
   }
 
   // The details come from the account list, like a real app reading the MOE account.
-  const found = USERS.find((u) => u.id === signIn.userId);
+  const found = people.find((u) => u.id === signIn.userId);
 
   return (
     <Screen>
