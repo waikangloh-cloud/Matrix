@@ -1,7 +1,7 @@
 // Paste the Client ID of your Google sign-in between the quotes. It looks like
 // 1234567890-abc123.apps.googleusercontent.com and it is not a secret.
 // Empty = the "Sign in with MOE account" button is hidden and only the demo accounts work.
-const GOOGLE_CLIENT_ID = '';
+const GOOGLE_CLIENT_ID = '265869732257-s7u0tigc4ckk9ub5r45bu1hnm784q0m1.apps.googleusercontent.com';
 
 // Settings you may want to change.
 export const CONFIG = {
