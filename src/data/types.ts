@@ -1,16 +1,19 @@
 // The shapes of the app's data. A real database would have a table for each.
 export type Role = 'student' | 'lecturer';
 
-// A person using the app. Demo people are listed in sample-data.ts. A real person signs in with
-// their MOE (Google) account: the name and email come from Google, the role and class from the
-// person (Google does not know them). Only saved on this phone.
+// A person using the app. Demo people are listed in sample-data.ts. A real person is one of:
+//   'online'  registered with a matric no. (student) or staff no. (lecturer) and a password. The
+//             server keeps the details, so any phone can sign in. "id" is the online account's id.
+//   'google'  signed in with an MOE (Google) account: the name and email come from Google, the role
+//             and class from the person. Only saved on this phone.
 export type User = {
   id: string;
-  email: string;
+  email: string; // for an 'online' person this is a made-up address built from the number: never shown
   name: string;
   role: Role;
   className?: string;
-  source?: 'google'; // missing = a demo person
+  source?: 'google' | 'online'; // missing = a demo person
+  matric?: string; // the matric no. or staff no. of an 'online' person
 };
 
 export type Coordinates = { latitude: number; longitude: number };

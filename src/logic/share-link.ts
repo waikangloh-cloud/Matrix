@@ -113,7 +113,7 @@ export function decodeClassroom(code: string): Classroom | null {
     if (typeof p.i !== 'string' || !/^[a-z0-9-]{3,24}$/.test(p.i)) return null;
     if (!isText(p.s, 60) || !isText(p.c, 20) || !isText(p.n, 60)) return null;
     if (typeof p.k !== 'string' || !/^#[0-9a-f]{6}$/i.test(p.k)) return null;
-    if (typeof p.l !== 'string' || !/^[A-Za-z0-9]{1,16}$/.test(p.l)) return null;
+    if (typeof p.l !== 'string' || !/^[A-Za-z0-9]{1,40}$/.test(p.l)) return null; // a demo id (L001) or an online account id (28 characters)
     if (typeof p.x !== 'string' || !/^[a-z0-9]{6,32}$/i.test(p.x)) return null;
     if (!isInt(p.r, 0, 1_000_000)) return null;
 

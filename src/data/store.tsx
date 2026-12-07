@@ -1,12 +1,17 @@
-// DEMO "BACKEND": everything is saved on this phone only.
-// To share data between phones, replace the functions in this file with calls to a
-// server (for example Firebase or Supabase). The screens only use useApp(), so most stay the same.
+// Where the app's data lives. Everything is saved on this phone. A person who registered with a
+// matric no. or staff no. (an "online" account) is also known to the server (see backend/firebase.ts),
+// which keeps their name, role and class so any phone can sign them in. Classrooms, attendance and MC
+// letters are still kept on the phone only: they move to the server in the next steps.
+// The screens only use useApp(), so most of them do not change when data moves to a server.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
+import { backend } from '@/backend';
 import { CONFIG } from '@/constants/config';
 import { findLecture, makeSecret, newClassroomId } from '@/logic/classroom';
 import { byTime } from '@/logic/dates';
+import { restoreOnline } from '@/logic/online-account';
+import { looksLikeAccount } from '@/logic/people';
 import { applyMc, markAbsentees, saveRecord } from '@/logic/records';
 
 import { sampleRecords, seedClassrooms, STUDENTS, USERS } from './sample-data';
@@ -26,7 +31,7 @@ import type {
 
 type Data = {
   userId: string | null;
-  accounts: User[]; // people who signed in with a real MOE account on this phone
+  accounts: User[]; // real people who signed in on this phone (online accounts and MOE accounts)
   classrooms: Classroom[];
   records: AttendanceRecord[];
   mcs: McSubmission[];
@@ -44,21 +49,6 @@ function freshData(): Data {
   const today = new Date();
   const classrooms = seedClassrooms(today);
   return { userId: null, accounts: [], classrooms, records: sampleRecords(classrooms, today), mcs: [], blocked: [], sessions: {} };
-}
-
-// An account saved on this phone must still look like one.
-function looksLikeAccount(value: unknown): value is User {
-  const u = value as Partial<User> | null;
-  return (
-    !!u &&
-    typeof u.id === 'string' &&
-    /^g[0-9a-f]{15}$/.test(u.id) &&
-    typeof u.email === 'string' &&
-    typeof u.name === 'string' &&
-    (u.role === 'student' || u.role === 'lecturer') &&
-    (u.className === undefined || typeof u.className === 'string') &&
-    u.source === 'google'
-  );
 }
 
 // Saved data comes back as text: use it only if it still looks right.
@@ -95,8 +85,19 @@ function useStore() {
   // Load saved data once, then save again after every change.
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY)
-      .then((saved) => setData(readSaved(saved)))
-      .catch(() => setData(freshData()));
+      .then(readSaved, freshData)
+      .then(async (loaded) => {
+        setData(loaded);
+
+        // Someone signed in online last time: is that sign-in still good? The screens do not wait for
+        // the answer. Only a sure "no" (the account was removed, or its password was changed) signs
+        // the person out here; no internet keeps them signed in.
+        const online = loaded.accounts.find((a) => a.source === 'online' && a.id === loaded.userId);
+        if (!online) return;
+        const result = await restoreOnline(backend);
+        const stillGood = result.kind === 'offline' || (result.kind === 'ok' && result.uid === online.id);
+        if (!stillGood) setData((current) => (current && current.userId === online.id ? { ...current, userId: null } : current));
+      });
     for (const key of OLD_KEYS) AsyncStorage.removeItem(key).catch(() => {});
   }, []);
 
@@ -156,7 +157,15 @@ function useStore() {
     },
 
     signOut() {
+      backend.signOut().catch(() => {}); // also forget the sign-in with the server (nothing happens if there was none)
       change(() => ({ userId: null }));
+    },
+
+    // Sign in a person whose matric no. or staff no. and password were just accepted by the server
+    // (see online-account.ts). The user comes from the server, not from anything typed on the screen.
+    signInOnline(account: User) {
+      if (!looksLikeAccount(account) || account.source !== 'online') return;
+      change((d) => ({ accounts: [...d.accounts.filter((a) => a.id !== account.id), account], userId: account.id }));
     },
 
     // Sign in with an MOE account that has already been checked (see google-token.ts).
@@ -206,7 +215,9 @@ function useStore() {
     },
 
     // Wipes everything this app saved on the phone: accounts, classrooms, records, MC letters.
+    // An online account itself stays on the server: the person can sign in again with their number.
     eraseThisPhone() {
+      backend.signOut().catch(() => {});
       setNewMoe(null);
       setSignIn(null);
       setPendingJoin(null);

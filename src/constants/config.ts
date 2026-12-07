@@ -1,7 +1,17 @@
-// Paste the Client ID of your Google sign-in between the quotes. It looks like
-// 1234567890-abc123.apps.googleusercontent.com and it is not a secret.
-// Empty = the "Sign in with MOE account" button is hidden and only the demo accounts work.
-const GOOGLE_CLIENT_ID = '265869732257-s7u0tigc4ckk9ub5r45bu1hnm784q0m1.apps.googleusercontent.com';
+// ---- Online accounts (Firebase) ----
+// Two values from the Firebase console. Neither is a secret: they only say which project to talk
+// to. The rules in database.rules.json decide who may read and write what.
+//   apiKey       Project settings > General > "Web API Key" (starts with AIza)
+//   databaseUrl  Realtime Database > Data tab, the address at the top
+// Either one empty = no online sign-in yet, only the demo accounts work.
+const FIREBASE_API_KEY = 'AIzaSyBzEEuiuNuz5uMKwZP5vzdXb0ZBjm0_JP8';
+const FIREBASE_DATABASE_URL = 'https://matrix-77da1-default-rtdb.asia-southeast1.firebasedatabase.app';
+
+// Sign in with a Google (MOE) account is switched off: while the Google app is in "Testing", only
+// people on its test-user list can sign in, and publishing it needs a website domain you own.
+// To switch it on again, paste the Client ID between the quotes (it is not a secret). The one made
+// for this project was 265869732257-s7u0tigc4ckk9ub5r45bu1hnm784q0m1.apps.googleusercontent.com
+const GOOGLE_CLIENT_ID = '';
 
 // Settings you may want to change.
 export const CONFIG = {
@@ -14,7 +24,11 @@ export const CONFIG = {
   // (On the web, links use the address the web app was opened from.)
   webAppUrl: 'https://waikangloh-cloud.github.io/Matrix',
 
-  // Sign in with a real MOE account (a Google Workspace account made by DELIMa).
+  // Sign in with matric no. or staff no. + password, kept online by Firebase.
+  firebaseApiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY || FIREBASE_API_KEY,
+  firebaseDatabaseUrl: process.env.EXPO_PUBLIC_FIREBASE_DATABASE_URL || FIREBASE_DATABASE_URL,
+
+  // Sign in with a real MOE account (a Google Workspace account made by DELIMa). Off for now, see above.
   googleClientId: process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID,
   // Only accounts whose Google domain is in this list can sign in.
   moeDomains: ['moe-dl.edu.my', 'moe.gov.my'],

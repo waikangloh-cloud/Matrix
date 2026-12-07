@@ -1,0 +1,31 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "profiles": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['matric', 'name', 'role'])",
+        "matric": {
+          ".validate": "newData.isString() && newData.val().length >= 4 && newData.val().length <= 20 && auth.token.email === newData.val().toLowerCase() + '@matrixspace.example'"
+        },
+        "name": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+        },
+        "role": {
+          ".validate": "newData.val() === 'student' || (newData.val() === 'lecturer' && newData.parent().child('lecturerCode').val() === 'CHANGE-THIS-LECTURER-CODE')"
+        },
+        "className": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "lecturerCode": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}

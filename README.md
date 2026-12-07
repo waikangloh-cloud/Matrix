@@ -4,7 +4,8 @@
 
 An attendance app for students and lecturers, made with React Native + Expo (TypeScript).
 
-**This is a demo version.** The functions work, but there is no server yet: data is saved on each phone.
+**This is a demo version.** The functions work. Accounts (matric no. or staff no. and a password) are saved online with Firebase, so a person can sign in on any phone.
+Classrooms, attendance and MC letters are still saved on each phone only (see section 6).
 
 ## 1. Run it
 
@@ -31,16 +32,19 @@ You need a laptop and a phone.
 
 ## 2. Try every function
 
-There are two ways in. A **real MOE account** (the web app, once the Google Client ID is set: see section 5) is checked by Google, so the app never sees a password.
-A **demo account** works everywhere: sign in with an email and a one-time code (on the sign-in screen, tap *Fill in demo student* or *Fill in demo lecturer*).
-Never type a real MOE email or password into the demo form.
+There are two ways in.
+A **real account** (once Firebase is set up: see *Online accounts* in section 5): tap *Register* and type your matric no. (or staff no.), your name, your class and a password.
+Next time, on any phone, tap *Sign in* with the same number and password.
+A **demo account** works everywhere, with no setup: on the welcome screen tap *Use a demo account*, then *Fill in demo student* or *Fill in demo lecturer*, and sign in with the one-time code shown on screen.
+Never type a real password into the demo form.
 
 | Account | Email | Details found automatically |
 |---|---|---|
 | Student 1, 2, 3 | `student1@moe-demo.example`, `student2@…`, `student3@…` | Name, class F4T17 |
 | Lecturer | `lecturer1@moe-demo.example` | Name, lecturer |
 
-The one-time code is shown on screen (no email is sent). For demo accounts the role comes from the account. With an MOE account you choose *Student* (and your class) or *Lecturer* the first time, and can change it later in *Account*.
+The one-time code is shown on screen (no email is sent). For demo accounts the role comes from the account.
+When you register for real, you choose *Student* (and type your class) or *Lecturer* (and type the lecturer code that the app owner gave you).
 
 ### Lecturer
 
@@ -87,8 +91,9 @@ the location is pretend (the hall is already set, so check-in shows Present at o
 
 | Function | In this version |
 |---|---|
-| Sign-in with an MOE account | Real, in the web app, once the Google Client ID is set (section 5). Google checks the password; the phone checks Google's signed answer. Only the name and email come from Google. Role and class are chosen by the person, because Google does not know them |
-| Sign-in with a demo account | Email + one-time code, demo accounts only. The details come from a list in the code. The one-time code is shown on screen and no email is sent. The Android app and the preview page have only this |
+| Register and sign in with a matric no. or staff no. | Real, once Firebase is set up (section 5). The number, name, role and class are saved online, so the same account works on any phone. Firebase checks the password and the phone never keeps it. Matric numbers are **not** checked against an official list yet, and a lecturer needs the lecturer code from the app owner |
+| Sign-in with a demo account | Email + one-time code, demo accounts only. The details come from a list in the code. The one-time code is shown on screen and no email is sent. Works with no setup. The preview page has only this |
+| Sign-in with an MOE (Google) account | Built, but switched off (see the end of section 5) |
 | Classrooms and schedule | Real: lecturers create classrooms and add lectures. Saved on that phone |
 | Classroom link | Carries the classroom to the student's phone. Needs no server |
 | Changing class code | Every 15 s (the previous code still works 5 s longer). Not secure yet, because the secret travels inside the link |
@@ -102,8 +107,9 @@ the location is pretend (the hall is already set, so check-in shows Present at o
 | Folder | What is inside |
 |---|---|
 | `src/app` | Screens (each file is one screen; `_layout.tsx` files set up navigation) |
-| `src/logic` | The rules: class code, class links, location check, check-in, records, dates |
-| `src/data` | Data types, sample data and `store.tsx` (the demo "backend") |
+| `src/logic` | The rules: class code, class links, location check, check-in, records, dates, and the checks for registering and signing in (`online-account.ts`) |
+| `src/data` | Data types, sample data and `store.tsx` (what the screens read and change) |
+| `src/backend` | The online service (Firebase): register, sign in, and read and write the database, with plain web requests |
 | `src/components` | Shared buttons, cards, status colours and class boxes |
 | `src/constants` | Settings (`config.ts`) and colours |
 | `scripts` | Builds the web app and the browser preview page |
@@ -134,7 +140,7 @@ On iPhone:
 2. Tap **Share** (it may be inside the page menu button).
 3. Tap **Add to Home Screen** (scroll down if you do not see it).
 4. Switch on **Open as Web App** if shown, then tap **Add**.
-5. Use the new **MatrixSpace** icon. Sign in with your MOE account (or a demo email). Lecturers set the hall there. Allow location, with *Precise Location* on.
+5. Use the new **MatrixSpace** icon. Register with your matric no. (or sign in, if you already registered), or use a demo account. Lecturers set the hall there. Allow location, with *Precise Location* on.
 
 **iPhone tip:** a link tapped in WhatsApp opens in Safari, and the Home Screen app keeps its own separate data.
 Easiest: add the app to the Home Screen first, then **copy** the classroom link and paste it into *Join a classroom* on the Classes tab.
@@ -145,14 +151,68 @@ It needs internet to open. It is not an App Store app.
 One-time setting: *Settings → Pages → Build and deployment → Source: **GitHub Actions***.
 `npm run build:web-app` builds the same files into `dist-web/`.
 
-**It is a public demo:** anyone with the link can open it. What people type stays on their own phone.
+**It is a public demo:** anyone with the link can open it. What people type stays on their own phone, except the account itself
+(number, name, role and class), which is saved online.
 Do not use it for real attendance, because the demo accounts can be read in the code and anyone with a classroom link can work out its codes.
-A real app needs a server and a privacy policy first (MC letters and location are personal data).
+A real app needs a privacy policy first (MC letters, location and matric numbers are personal data).
 
-### Sign in with a real MOE (DELIMa) account
+### Online accounts (Firebase)
+
+People register with a **matric no.** (students) or a **staff no.** (lecturers) and a password. The server remembers them, so they can sign in on any phone.
+It uses Google's **Firebase** on the free *Spark* plan (no card): *Authentication* checks the password, and a *Realtime Database* keeps the profile
+(number, name, role and class). The app talks to Firebase with plain web requests (`src/backend/firebase.ts`), so nothing extra is installed.
+
+**How it works.**
+
+- Firebase signs people in by email, so a matric no. is turned into a made-up address, `<matric no.>@matrixspace.example`. Nothing is ever sent to it.
+- *Register* creates the Firebase account and saves the profile at `profiles/<account id>`. *Sign in* on another phone reads it back.
+- The phone keeps a sign-in token, never the password. If the account is removed in the Firebase console, the phone signs out by itself.
+  With no internet, a phone that is already signed in stays signed in.
+- A **lecturer** also types the **lecturer code**. The database rules check it on the server (`database.rules.json`), so an edited app cannot skip it.
+  Never put the real code in the repository, in this README, or in a screenshot.
+- Each person can read and write only their own profile. Classrooms, attendance and MC letters are not online yet (section 6).
+
+**One-time setup** (about 10 minutes, with any Google account):
+
+1. <https://console.firebase.google.com> → *Create a project* (Google Analytics can stay off). Then *Project settings → Your apps → Web (`</>`)* and register an app. Copy the `apiKey`.
+2. *Build → Authentication → Get started → Sign-in method → Email/Password → Enable.* Leave *Email link* off.
+3. *Build → Realtime Database → Create database.* Pick a location near you (for example Singapore) and start in **locked mode**.
+4. *Realtime Database → Rules:* paste the whole of `database.rules.json`, change `CHANGE-THIS-LECTURER-CODE` to your own secret code (letters, digits and dashes), and press **Publish**.
+   Give that code only to real lecturers. Do not commit the changed file.
+5. In `src/constants/config.ts` set `FIREBASE_API_KEY` and `FIREBASE_DATABASE_URL` (the address at the top of the *Data* tab).
+   Both are **public** settings, not secrets: every copy of the app contains them. The rules are what keep the data safe, so never leave the database in *test mode*.
+6. Commit and push. The web app is published again in about a minute.
+
+To build one copy without the online sign-in (demo accounts only), set `EXPO_PUBLIC_FIREBASE_API_KEY=off` when you build. The same variable and `EXPO_PUBLIC_FIREBASE_DATABASE_URL` can replace the two values for one build.
+Do not turn on **App Check** enforcement for this project: the app does not send App Check tokens, so its requests would be refused.
+
+**If a message comes up.** *"Sign-in is not switched on in Firebase yet"*: step 2 was skipped.
+*"the database rules may be missing or wrong"*: step 4 was skipped, or the rules were not published.
+*"The app’s Firebase key was refused"*: the `apiKey` in step 5 is wrong or was restricted.
+*"Could not reach the server"*: check the internet connection.
+
+**A person forgot the password.** There is no "forgot password" email, because the address is made up, and the Firebase console can only *send* a reset email, so it cannot help here.
+In *Authentication → Users*, open the person's `<matric no.>@matrixspace.example` row, choose **Delete account**, and ask the person to register again with the same number and a new password.
+(Their old entry under *Realtime Database → Data → profiles* is now unused. It is safe to leave or delete.)
+
+**What it does not do (yet).**
+
+- Matric numbers are **not** checked against an official list. Whoever registers a number first has it, so someone could register another student's number. The fix is to delete that account.
+  Checking numbers properly needs a list from the college.
+- Anyone who learns the lecturer code can register as a lecturer. If it leaks, change the code in the rules and tell the real lecturers.
+  Lecturers who registered earlier stay lecturers.
+- *Account → Erase everything on this phone* clears the phone only. The account stays online and can sign in again.
+- The code that students type for attendance is still worked out on the phone, so a determined student can cheat. A real fix has to run on a server (section 6).
+- The free plan has limits and no support. That is plenty for one class, but check them before using it for a whole college.
+- This is a school project, not a security-audited system. Do not store anything more sensitive than names and matric numbers.
+
+### Optional: sign in with a real MOE (DELIMa) account (switched off)
 
 DELIMa gives students and teachers a Google Workspace for Education account, for example `name@moe-dl.edu.my`.
-The web app can sign people in with it. Until you add a Google Client ID the button stays hidden and only the demo accounts work.
+The web app can sign people in with it, but **this is switched off** (`GOOGLE_CLIENT_ID` is empty in `src/constants/config.ts`).
+While a Google Cloud project is in *Testing*, only people you list as test users can sign in, and *Publishing* needs a website address you own,
+so this does not work for a whole class on a free GitHub Pages address. The code stays in case you get a domain later.
+Until you add a Google Client ID the button stays hidden.
 
 **How it works.** *Sign in with MOE account* sends the person to Google's own sign-in page, so MatrixSpace never sees the password.
 Google sends back a signed note (an "ID token") with the name and email. The phone checks the note: Google's signature, that it was made
@@ -186,7 +246,7 @@ Ask the school, or use the demo accounts for the assignment.
 tap it, tap *Done*, open MatrixSpace and paste the code into *Paste your sign-in code* (tap *I have a sign-in code* if you do not see the box).
 The code works once, for a few minutes, and only in the app that started the sign-in. Signing in from Safari needs no copying.
 
-**Not covered yet:** the Android app and the preview page have only the demo accounts, and students on other phones still do not appear in the lecturer's list (no database, see section 6).
+**Not covered:** the Android app and the preview page do not have this sign-in.
 
 ### Android file (APK) without a laptop: GitHub
 
@@ -211,6 +271,14 @@ New personal accounts must run a closed test with at least 12 testers for 14 day
 Before a first release, choose your final app ID (`com.edusynctech.matrixspace` in `app.json`; Play does not let you change it later).
 The icons are a simple placeholder design: to use your group's logo, replace the images in `assets/images` and `web-app`.
 
-## 6. Next step: a real server
+## 6. Next step: put everything on the server
 
-Replace the functions in `src/data/store.tsx` with a server such as Supabase: official lists from MOE (who is a lecturer, which class a student is in, so nobody can simply choose to be a lecturer), classrooms and schedules stored online, codes made and checked on the server (so the secret never leaves it), MC photos stored online, the lecturer's dashboard updating live as students check in, and a campus Wi-Fi check.
+Accounts are online now (see *Online accounts* in section 5). The next steps, one at a time, each with its own database rules to publish:
+
+1. **Classrooms and join links online:** a lecturer's classrooms and schedule saved on the server, so a student joins from any phone.
+2. **Attendance live on the lecturer's screen:** check-ins saved on the server, so the lecturer sees every student, not only the ones on the same phone.
+3. **MC letters:** saved online. Photos cannot use Firebase Storage on the free plan, so they would be shrunk and saved in the database.
+
+After that: an official list from the college (who is really a lecturer, which class a student is in, so nobody can simply choose to be one),
+attendance codes made and checked on the server (so the secret never leaves it), and a campus Wi-Fi check.
+The functions in `src/data/store.tsx` are the place to change: the screens only talk to them.

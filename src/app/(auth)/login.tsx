@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 
+import { backend } from '@/backend';
 import { Button, Field, Muted, Notice, Screen, Title } from '@/components/ui';
 import { CONFIG } from '@/constants/config';
 import { DEMO_LECTURER_EMAIL, DEMO_STUDENT_EMAIL } from '@/data/sample-data';
@@ -22,9 +23,11 @@ export default function LoginScreen() {
     <Screen>
       <Title>Sign in</Title>
       <Muted>
-        {googleSignInReady()
-          ? 'Demo accounts only. To use your real MOE account, go back and tap “Sign in with MOE account”.'
-          : 'Use your official MOE email. The first time you sign in, this also registers you.'}
+        {backend.ready
+          ? 'Demo accounts only. For your real account, go back and sign in with your matric no. or staff no.'
+          : googleSignInReady()
+            ? 'Demo accounts only. To use your real MOE account, go back and tap “Sign in with MOE account”.'
+            : 'Demo accounts only. Online sign-in is not set up in this copy of the app yet.'}
       </Muted>
       {CONFIG.showTestTools && <Muted>Demo app: use a demo account. Never type a real email or password.</Muted>}
       <Field

@@ -1,6 +1,8 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 
+import { backend } from '@/backend';
+import { OnlineAuth } from '@/components/online-auth';
 import { ProfileForm } from '@/components/profile-form';
 import { Body, Button, Card, Field, Muted, Notice, Screen, Title } from '@/components/ui';
 import { CONFIG } from '@/constants/config';
@@ -38,23 +40,38 @@ function SignInOptions() {
   // The box for a sign-in code is for the iPhone app. It opens by itself once Google has been tried.
   const showPaste = wantsCode || google.started || phase.kind === 'error';
 
-  // Without a Google Client ID (or in the phone apps) only the demo accounts exist.
-  if (!google.ready) {
-    return (
-      <Screen>
-        <Title>MatrixSpace</Title>
-        <Muted>Innovating Education for a Better Future · EduSync Technologies</Muted>
-        <Body>Sign in or register with your official MOE email. Your name and details are found automatically.</Body>
-        <Button title="Sign in with MOE email" onPress={() => router.push('/login')} />
-      </Screen>
-    );
-  }
-
   if (phase.kind === 'handoff') {
     return (
       <Screen>
         <Title>MatrixSpace</Title>
         <Handoff idToken={phase.idToken} email={phase.email} onUseHere={google.start} />
+      </Screen>
+    );
+  }
+
+  // The main way in: matric no. (student) or staff no. (lecturer) and a password. The server remembers
+  // the person, so they can sign in on any phone.
+  if (backend.ready) {
+    return (
+      <Screen>
+        <Title>MatrixSpace</Title>
+        <Muted>Innovating Education for a Better Future · EduSync Technologies</Muted>
+        <OnlineAuth />
+        {CONFIG.showTestTools && (
+          <Button variant="secondary" title="Use a demo account" onPress={() => router.push('/login')} />
+        )}
+      </Screen>
+    );
+  }
+
+  // Without the online service (and without a Google Client ID) only the demo accounts exist.
+  if (!google.ready) {
+    return (
+      <Screen>
+        <Title>MatrixSpace</Title>
+        <Muted>Innovating Education for a Better Future · EduSync Technologies</Muted>
+        <Notice tone="info">Online sign-in is not set up in this copy of the app yet. Only the demo accounts work.</Notice>
+        <Button title="Use a demo account" onPress={() => router.push('/login')} />
       </Screen>
     );
   }

@@ -1,6 +1,7 @@
 // Opened from a classroom link. Works before signing in, so the link is never lost.
 import { router, useLocalSearchParams } from 'expo-router';
 
+import { backend } from '@/backend';
 import { ClassroomBox } from '@/components/lecture-box';
 import { Button, Card, Muted, Notice, Screen, Title } from '@/components/ui';
 import { CONFIG } from '@/constants/config';
@@ -59,11 +60,11 @@ function Actions({ classroom, code }: { classroom: Classroom; code: string }) {
     // Remember the link: after signing in, the Classes screen brings the person back here.
     const signIn = () => {
       setPendingJoin(code);
-      router.push(googleSignInReady() ? '/welcome' : '/login');
+      router.push(backend.ready || googleSignInReady() ? '/welcome' : '/login');
     };
     return (
       <>
-        <Notice tone="info">Sign in with your MOE email first. You will come back here to join.</Notice>
+        <Notice tone="info">Sign in first. You will come back here to join.</Notice>
         <Button title="Sign in" onPress={signIn} />
       </>
     );

@@ -9,10 +9,11 @@ import process from 'node:process';
 const OUT = 'dist-preview';
 const TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.ttf': 'font/ttf' };
 
-// 1. A normal web build, with the pretend location switched on.
+// 1. A normal web build, with the pretend location switched on and the online sign-in switched off
+//    (a key shorter than 10 characters counts as "not set up"), so the page only has the demo accounts.
 execSync(`npx expo export --platform web --output-dir ${OUT} --clear`, {
   stdio: 'inherit',
-  env: { ...process.env, EXPO_PUBLIC_SIMULATE_LOCATION: '1' },
+  env: { ...process.env, EXPO_PUBLIC_SIMULATE_LOCATION: '1', EXPO_PUBLIC_FIREBASE_API_KEY: 'off' },
 });
 
 // 2. Find the code files that the built page loads.
