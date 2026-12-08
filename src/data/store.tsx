@@ -1,16 +1,19 @@
-// Where the app's data lives. Everything is saved on this phone. A person who registered with a
+// Where the app's data lives. Everything is saved on this phone first. A person who registered with a
 // matric no. or staff no. (an "online" account) is also known to the server (see backend/firebase.ts),
-// which keeps their name, role and class so any phone can sign them in. Classrooms, attendance and MC
-// letters are still kept on the phone only: they move to the server in the next steps.
+// which keeps their name, role and class so any phone can sign them in, and their classrooms (see
+// logic/online-classrooms.ts: the phone sends changes up and fetches other people's changes in the background).
+// Attendance and MC letters are still kept on the phone only: they move to the server in the next steps.
 // The screens only use useApp(), so most of them do not change when data moves to a server.
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 
 import { backend } from '@/backend';
 import { CONFIG } from '@/constants/config';
+import { useOnlineSync } from '@/hooks/use-online-sync';
 import { findLecture, makeSecret, newClassroomId } from '@/logic/classroom';
 import { byTime } from '@/logic/dates';
 import { restoreOnline } from '@/logic/online-account';
+import { joinClassroomOnline, type ClassroomResult, type Shared } from '@/logic/online-classrooms';
 import { looksLikeAccount } from '@/logic/people';
 import { applyMc, markAbsentees, saveRecord } from '@/logic/records';
 
@@ -32,6 +35,7 @@ import type {
 type Data = {
   userId: string | null;
   accounts: User[]; // real people who signed in on this phone (online accounts and MOE accounts)
+  roster: User[]; // students of an online lecturer's classrooms, as the server listed them (names and matric nos.)
   classrooms: Classroom[];
   records: AttendanceRecord[];
   mcs: McSubmission[];
@@ -48,8 +52,10 @@ const OLD_KEYS = ['matrixspace-demo-v1'];
 function freshData(): Data {
   const today = new Date();
   const classrooms = seedClassrooms(today);
-  return { userId: null, accounts: [], classrooms, records: sampleRecords(classrooms, today), mcs: [], blocked: [], sessions: {} };
+  return { userId: null, accounts: [], roster: [], classrooms, records: sampleRecords(classrooms, today), mcs: [], blocked: [], sessions: {} };
 }
+
+const NO_CLASSROOMS: Classroom[] = [];
 
 // Saved data comes back as text: use it only if it still looks right.
 function readSaved(saved: string | null): Data {
@@ -59,9 +65,10 @@ function readSaved(saved: string | null): Data {
     const looksRight =
       Array.isArray(data.classrooms) && Array.isArray(data.records) && Array.isArray(data.mcs) && Array.isArray(data.blocked);
     if (!looksRight) return freshData();
-    // Data saved before MOE sign-in existed has no accounts yet.
+    // Data saved before MOE sign-in existed has no accounts yet, and data saved before classrooms were online has no roster.
     const accounts = Array.isArray(data.accounts) ? data.accounts.filter(looksLikeAccount) : [];
-    return { ...(data as Data), accounts };
+    const roster = Array.isArray(data.roster) ? data.roster.filter((p) => looksLikeAccount(p) && p.role === 'student' && p.source === 'online') : [];
+    return { ...(data as Data), accounts, roster };
   } catch {
     return freshData();
   }
@@ -81,6 +88,8 @@ function useStore() {
   // Someone who just signed in with an MOE account for the first time and still has to say
   // whether they are a student or a lecturer (Google does not know that).
   const [newMoe, setNewMoe] = useState<MoeProfile | null>(null);
+  // True once the saved online sign-in has been checked (the background sync waits for it).
+  const [restored, setRestored] = useState(false);
 
   // Load saved data once, then save again after every change.
   useEffect(() => {
@@ -93,10 +102,12 @@ function useStore() {
         // the answer. Only a sure "no" (the account was removed, or its password was changed) signs
         // the person out here; no internet keeps them signed in.
         const online = loaded.accounts.find((a) => a.source === 'online' && a.id === loaded.userId);
-        if (!online) return;
-        const result = await restoreOnline(backend);
-        const stillGood = result.kind === 'offline' || (result.kind === 'ok' && result.uid === online.id);
-        if (!stillGood) setData((current) => (current && current.userId === online.id ? { ...current, userId: null } : current));
+        if (online) {
+          const result = await restoreOnline(backend);
+          const stillGood = result.kind === 'offline' || (result.kind === 'ok' && result.uid === online.id);
+          if (!stillGood) setData((current) => (current && current.userId === online.id ? { ...current, userId: null } : current));
+        }
+        setRestored(true);
       });
     for (const key of OLD_KEYS) AsyncStorage.removeItem(key).catch(() => {});
   }, []);
@@ -104,6 +115,28 @@ function useStore() {
   useEffect(() => {
     if (data) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(console.warn);
   }, [data]);
+
+  // Everyone this phone knows: the demo people, the real accounts, and the students of an online lecturer's
+  // classrooms (an account on this phone wins over the same person in the roster).
+  const people = data
+    ? [...USERS, ...data.accounts, ...data.roster.filter((p) => ![...USERS, ...data.accounts].some((known) => known.id === p.id))]
+    : USERS;
+  const user = data ? (people.find((u) => u.id === data.userId) ?? null) : null;
+
+  // What the background sync found goes into the phone's data. If it found nothing new, nothing changes.
+  const applyShared = useCallback((update: (shared: Shared) => Shared) => {
+    setData((current) => {
+      if (!current) return current;
+      const next = update({ classrooms: current.classrooms, roster: current.roster });
+      return next.classrooms === current.classrooms && next.roster === current.roster ? current : { ...current, ...next };
+    });
+  }, []);
+  const { status: sync, syncNow } = useOnlineSync({
+    ready: restored && data !== null,
+    user,
+    classrooms: data?.classrooms ?? NO_CLASSROOMS,
+    apply: applyShared,
+  });
 
   if (!data) return null; // still loading
 
@@ -114,9 +147,17 @@ function useStore() {
   const changeClassroom = (id: string, update: (classroom: Classroom) => Classroom) =>
     change((d) => ({ classrooms: d.classrooms.map((c) => (c.id === id ? update(c) : c)) }));
 
-  // Everyone this phone knows: the demo people and the real MOE accounts.
-  const people = [...USERS, ...data.accounts];
-  const user = people.find((u) => u.id === data.userId) ?? null;
+  // A student joins from a link. If this phone already has the classroom, only the student
+  // is added, unless the link is newer (the lecturer changed the schedule or hall).
+  const joinLocally = (incoming: Classroom, studentId: string) =>
+    change((d) => {
+      const existing = d.classrooms.find((c) => c.id === incoming.id);
+      if (!existing) return { classrooms: [...d.classrooms, { ...incoming, studentIds: [studentId] }] };
+      const newer = incoming.rev > existing.rev && incoming.lecturerId === existing.lecturerId;
+      const base = newer ? { ...incoming, studentIds: existing.studentIds } : existing;
+      const joined = { ...base, studentIds: [...new Set([...base.studentIds, studentId])] };
+      return { classrooms: d.classrooms.map((c) => (c.id === existing.id ? joined : c)) };
+    });
 
   return {
     data,
@@ -126,6 +167,8 @@ function useStore() {
     pendingJoin,
     setPendingJoin,
     newMoe,
+    sync, // how the background sync of an online account is doing: { phase, message, at }
+    syncNow, // sync right now (resolves when done)
 
     // ---- Signing in ----
 
@@ -279,17 +322,15 @@ function useStore() {
 
     // ---- Classrooms (student) ----
 
-    // A student joins from a link. If this phone already has the classroom, only the student
-    // is added, unless the link is newer (the lecturer changed the schedule or hall).
-    joinClassroom(incoming: Classroom, studentId: string) {
-      change((d) => {
-        const existing = d.classrooms.find((c) => c.id === incoming.id);
-        if (!existing) return { classrooms: [...d.classrooms, { ...incoming, studentIds: [studentId] }] };
-        const newer = incoming.rev > existing.rev && incoming.lecturerId === existing.lecturerId;
-        const base = newer ? { ...incoming, studentIds: existing.studentIds } : existing;
-        const joined = { ...base, studentIds: [...new Set([...base.studentIds, studentId])] };
-        return { classrooms: d.classrooms.map((c) => (c.id === existing.id ? joined : c)) };
-      });
+    joinClassroom: joinLocally,
+
+    // A student with an online account joins a classroom saved online (a short link): the server is told
+    // first, and only when it agrees does the classroom appear on this phone.
+    async joinOnline(classroomId: string): Promise<ClassroomResult> {
+      if (!user) return { ok: false, message: 'Sign in first.' };
+      const result = await joinClassroomOnline(backend, user, classroomId);
+      if (result.ok) joinLocally(result.classroom, user.id);
+      return result;
     },
 
     // ---- Attendance ----

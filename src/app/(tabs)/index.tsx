@@ -3,12 +3,13 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { ClassroomBox, LectureBox, Tag } from '@/components/lecture-box';
+import { SyncNotice } from '@/components/sync-notice';
 import { Button, Card, Field, Muted, Notice, Screen, StatusBadge, Title } from '@/components/ui';
 import { useApp } from '@/data/store';
 import { useNow } from '@/hooks/use-now';
 import { byTime, dateKey, isClassNow } from '@/logic/dates';
 import { statusOf } from '@/logic/records';
-import { decodeClassroom, linkCodeFrom } from '@/logic/share-link';
+import { linkCodeFrom, parseLinkCode } from '@/logic/share-link';
 
 export default function ClassesScreen() {
   const { user, data, pendingJoin, setPendingJoin } = useApp();
@@ -38,7 +39,7 @@ export default function ClassesScreen() {
   // For students who cannot tap a link, for example in the Android app: paste it here.
   function joinFromPaste() {
     const code = linkCodeFrom(pasted);
-    if (!code || !decodeClassroom(code)) {
+    if (!code || !parseLinkCode(code)) {
       setProblem('That is not a MatrixSpace classroom link. Copy the whole link from your lecturer.');
       return;
     }
@@ -50,6 +51,7 @@ export default function ClassesScreen() {
   return (
     <Screen>
       <Title>Hi, {user.name}</Title>
+      <SyncNotice />
 
       <Title>Today</Title>
       {todays.length === 0 && <Muted>No lectures today.</Muted>}

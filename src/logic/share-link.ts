@@ -1,9 +1,9 @@
-// Classroom <-> link. The classroom's details travel inside the link itself, so students can
-// join without a server. (With a database, the link would hold only a short classroom id.)
-//
-// A link looks like  https://site/join?c=XXXX  where XXXX is the classroom written as JSON
-// and then as URL-safe text ("base64url"). A link is typed or edited by anyone, so everything
-// read back from it is checked before it is used.
+// Classroom <-> link. There are two kinds, both  https://site/join?c=XXXX :
+//   short     XXXX is the id of a classroom saved online (a lecturer with a matric/staff-number account).
+//             The student's phone asks the server for the classroom. Nothing else travels in the link.
+//   embedded  XXXX is the whole classroom written as JSON and then as URL-safe text ("base64url"), so students
+//             can join without a server (demo and MOE accounts, and links made before classrooms were online).
+// A link is typed or edited by anyone, so everything read back from it is checked before it is used.
 import type { Classroom, Lecture } from '@/data/types';
 
 import { lectureNumber, MAX_LECTURES } from './classroom';
@@ -159,15 +159,31 @@ export function decodeClassroom(code: string): Classroom | null {
   }
 }
 
-export function classroomLink(classroom: Classroom) {
-  return `${siteAddress()}/join?c=${encodeClassroom(classroom)}`;
+// `online`: the classroom is saved online, so the link only needs its id.
+export function classroomLink(classroom: Classroom, online = false) {
+  return `${siteAddress()}/join?c=${online ? classroom.id : encodeClassroom(classroom)}`;
+}
+
+// What a link code holds: a classroom id (short link) or a whole classroom (embedded), or nothing usable.
+// An embedded code always starts with "eyJ" (capital J) and is much longer than an id, so the two cannot be mixed up.
+export type LinkTarget = { kind: 'online'; id: string } | { kind: 'embedded'; classroom: Classroom };
+
+// A short link holds exactly what newClassroomId makes: 8 lowercase letters and digits. Anything shorter or longer
+// (and not an embedded classroom) is a link that was cut off or mistyped.
+const SHORT_LINK_ID = /^[a-z0-9]{8}$/;
+
+export function parseLinkCode(code: string): LinkTarget | null {
+  if (SHORT_LINK_ID.test(code)) return { kind: 'online', id: code };
+  const classroom = decodeClassroom(code);
+  return classroom ? { kind: 'embedded', classroom } : null;
 }
 
 // Finds the link code in whatever a student pasted: the whole link, the whole message
-// that came with it, or just the code.
+// that came with it, or just the code (or a classroom id typed by hand).
 export function linkCodeFrom(text: string) {
   const trimmed = text.trim();
   const inLink = trimmed.match(/[?&]c=([A-Za-z0-9_-]+)/);
   if (inLink) return inLink[1];
+  if (/^[a-z0-9]{8}$/i.test(trimmed)) return trimmed.toLowerCase(); // phones like to start a word with a capital
   return /^[A-Za-z0-9_-]{20,}$/.test(trimmed) ? trimmed : null;
 }

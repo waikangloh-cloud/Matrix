@@ -38,8 +38,9 @@ export type Classroom = {
   secret: string; // makes the attendance code. Demo only: a real server keeps this to itself
   hall: Coordinates | null;
   lectures: Lecture[];
-  studentIds: string[]; // who joined (on this phone)
+  studentIds: string[]; // who joined (online: the account ids the server lists; otherwise on this phone)
   rev: number; // goes up each time the lecturer changes the classroom
+  savedRev?: number; // online classrooms: the rev the server has. Different from rev = not saved online yet
 };
 
 export type AttendanceStatus = 'present' | 'pending' | 'absent' | 'mc';

@@ -7,6 +7,7 @@ import { Text } from 'react-native';
 import { HallTools } from '@/components/hall-tools';
 import { HomeLink } from '@/components/home-link';
 import { ClassroomBox, LectureBox, Tag } from '@/components/lecture-box';
+import { SyncNotice } from '@/components/sync-notice';
 import {
   Body,
   Button,
@@ -27,8 +28,10 @@ import { CONFIG } from '@/constants/config';
 import { useApp } from '@/data/store';
 import type { AttendanceStatus, Classroom } from '@/data/types';
 import { useNow } from '@/hooks/use-now';
+import { useSyncEvery } from '@/hooks/use-sync-every';
 import { checkLectureForm, classTitle, makeLectures, sortedLectures, studentsOf } from '@/logic/classroom';
 import { addDays, dateKey, formatDate, isClassNow } from '@/logic/dates';
+import { isDirty } from '@/logic/online-classrooms';
 import { personTag } from '@/logic/people';
 import { statusOf, summarise } from '@/logic/records';
 import { classroomLink } from '@/logic/share-link';
@@ -65,6 +68,7 @@ function StudentView({ classroom, studentId }: { classroom: Classroom; studentId
   return (
     <Screen>
       <HomeLink />
+      <SyncNotice />
       <ClassroomBox classroom={classroom} />
 
       <Title>Schedule</Title>
@@ -88,13 +92,17 @@ function StudentView({ classroom, studentId }: { classroom: Classroom; studentId
 }
 
 function LecturerView({ classroom }: { classroom: Classroom }) {
-  const { data } = useApp();
+  const { data, user } = useApp();
+  const online = user?.source === 'online';
   const now = new Date(useNow(15_000));
   const lectures = sortedLectures(classroom);
+  useSyncEvery(15_000); // see students join without waiting for the usual check
 
   return (
     <Screen>
       <HomeLink />
+      <SyncNotice />
+      <NotSavedNotice classroom={classroom} />
       <ClassroomBox classroom={classroom} />
       <ShareCard classroom={classroom} />
 
@@ -102,7 +110,7 @@ function LecturerView({ classroom }: { classroom: Classroom }) {
         <Title>Lecture hall</Title>
         <Muted>
           Stand in the hall and save its location. Students must be within {CONFIG.hallRadiusMeters} m to be marked present.
-          Share the link again after you change it.
+          {online ? '' : ' Share the link again after you change it.'}
         </Muted>
         <HallTools classroom={classroom} />
       </Card>
@@ -127,14 +135,30 @@ function LecturerView({ classroom }: { classroom: Classroom }) {
   );
 }
 
-// The link students open to join. The classroom's details travel inside the link.
+// An online lecturer's classroom that the server does not have the latest version of yet.
+function NotSavedNotice({ classroom }: { classroom: Classroom }) {
+  const { user } = useApp();
+  if (user?.source !== 'online' || !isDirty(classroom)) return null;
+  return (
+    <Notice tone="warn">
+      {classroom.savedRev === undefined
+        ? 'This classroom is not saved online yet, so students cannot join it. It is saved by itself as soon as you have internet.'
+        : 'Your latest changes are not saved online yet. They are sent by themselves as soon as you have internet.'}
+    </Notice>
+  );
+}
+
+// The link students open to join. For an online lecturer it holds only the classroom's id; for others the
+// classroom's details travel inside the link.
 function ShareCard({ classroom }: { classroom: Classroom }) {
   const colors = useColors();
+  const { user } = useApp();
+  const online = user?.source === 'online';
   const [message, setMessage] = useState<Message | null>(null);
   const [link, setLink] = useState<string | null>(null);
 
   async function share() {
-    const url = classroomLink(classroom);
+    const url = classroomLink(classroom, online);
     const outcome = await shareText(`Join ${classTitle(classroom)} on MatrixSpace: ${url}`);
     setLink(outcome === 'failed' ? url : null);
     if (outcome === 'copied') setMessage({ tone: 'ok', text: 'Link copied. Paste it in your class chat.' });
@@ -148,10 +172,11 @@ function ShareCard({ classroom }: { classroom: Classroom }) {
     <Card>
       <Title>Share with students</Title>
       <Muted>
-        Students who open your link join this classroom. Share the link again after you change the lectures or the hall
-        location.
+        {online
+          ? 'Students who open your link join this classroom. When you change the lectures or the hall location, their phones get the change by themselves.'
+          : 'Students who open your link join this classroom. Share the link again after you change the lectures or the hall location.'}
       </Muted>
-      <Button title="Share classroom link" onPress={share} />
+      <Button title="Share classroom link" onPress={share} disabled={online && classroom.savedRev === undefined} />
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
       {link && (
         <Text selectable style={{ color: colors.mutedText, fontSize: 12 }}>
@@ -212,7 +237,8 @@ function AddLectures({ classroom }: { classroom: Classroom }) {
 
 // The lecturer's dashboard: every student, with one coloured circle per lecture.
 function StudentList({ classroom }: { classroom: Classroom }) {
-  const { data, addSampleStudents, people } = useApp();
+  const { data, addSampleStudents, people, user } = useApp();
+  const online = user?.source === 'online';
   const now = new Date(useNow(15_000));
   const lectures = sortedLectures(classroom);
   const students = studentsOf(classroom, people);
@@ -248,10 +274,12 @@ function StudentList({ classroom }: { classroom: Classroom }) {
         );
       })}
       <Muted>
-        Green = present · Yellow = pending · Red = absent · Blue = MC submitted. Demo: this list shows students who
-        joined on this phone. Students on other phones need the online database.
+        Green = present · Yellow = pending · Red = absent · Blue = MC submitted.{' '}
+        {online
+          ? 'Students appear here by themselves when they join with your link. Attendance is still kept on each phone, so for now it only shows check-ins made on this phone.'
+          : 'Demo: this list shows students who joined on this phone. Students on other phones need the online database.'}
       </Muted>
-      {CONFIG.showTestTools && (
+      {CONFIG.showTestTools && !online && (
         <Button variant="secondary" title="Add sample students (demo)" onPress={() => addSampleStudents(classroom.id)} />
       )}
     </>
