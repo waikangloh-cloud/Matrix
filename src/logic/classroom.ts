@@ -41,8 +41,14 @@ export const makeSecret = () => randomText(12);
 // Lecture ids end with a number: "k3j9x2ab-4" is lecture 4 of that classroom.
 export const lectureNumber = (lectureId: string) => Number(lectureId.slice(lectureId.lastIndexOf('-') + 1));
 
+// The highest lecture number in a list of lectures (0 when there are none).
+export const highestNumber = (lectures: Lecture[]) => Math.max(0, ...lectures.map((l) => lectureNumber(l.id)));
+
+// A number is never used twice, even after a lecture is removed: online, the attendance of lecture 4 is
+// kept under that number, so a new "lecture 4" would inherit the old one's attendance. `seq` remembers
+// the highest number used.
 export function nextLectureNumber(classroom: Classroom) {
-  return Math.max(0, ...classroom.lectures.map((l) => lectureNumber(l.id))) + 1;
+  return Math.max(classroom.seq ?? 0, highestNumber(classroom.lectures)) + 1;
 }
 
 export type LectureForm = { date: string; start: string; end: string; venue: string; weeks: number };

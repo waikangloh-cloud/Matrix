@@ -55,8 +55,10 @@ When you register for real, you choose *Student* (and type your class) or *Lectu
    With a real account the link is short (it only holds the classroom's id) and the button works once the classroom is saved online, which happens by itself within a few seconds.
 5. Tap a lecture → *Start attendance*. The code changes every 15 seconds.
    *Show on slide* shows it in very large digits for a projector.
+   With a real account, *Start attendance* is saved on the server first. If it cannot be (no internet, or the database rules were not updated), the page says so and attendance does not start.
 6. The lecture page lists every student with a coloured status. *Approve* or *Reject* the yellow ones.
-   *End attendance* marks everyone who did not check in as absent.
+   With a real account the list updates by itself every few seconds as students check in on their own phones, and the check-ins that were blocked (too far away, fake GPS) are listed with the reason.
+   *End attendance* marks everyone who did not check in as absent. *Reopen attendance* lets a latecomer in.
 7. On the classroom page, *Students* shows one coloured circle per lecture for each student (the dashboard).
 
 ### Student
@@ -64,6 +66,8 @@ When you register for real, you choose *Student* (and type your class) or *Lectu
 1. Open the link from your lecturer. If you are not signed in, sign in: you come straight back to the join page, then tap *Join classroom*.
    If you cannot tap the link, paste it into *Join a classroom* on the Classes tab.
 2. The classroom shows its schedule. Tap a lecture, type the code from the lecturer's slide and tap *Send*.
+   With a real account the server has to accept it: the lecturer must have started attendance (the screen says "not started yet" until then and notices by itself when they do),
+   and a check-in that could not be sent, for example with no internet, says so and is not counted. Once the lecturer approves or rejects a yellow one, your screen changes by itself.
 3. Colours: **green** Present · **yellow** Pending verification · **red** Absent · **blue** MC submitted.
 4. *Records* shows your attendance rate. *MC & Absence*: add a photo and details → *Submit MC* (pick a day that has a lecture; the lectures turn blue).
 
@@ -82,11 +86,15 @@ When the lecturer changes the lectures or the hall, the students' phones get the
 Both phones keep working without internet; changes are sent when the connection is back, and the classroom page says "not saved online yet" until then.
 Signing in on a new phone brings the classrooms back. *Account → Check for changes now* asks the server at once.
 
+*Attendance is online too.* The lecturer taps *Start attendance*, the students type the code, and each check-in is saved on the server before the phone says it was sent.
+The lecturer's lecture page asks the server every 4 seconds while it is open, so check-ins show up within a few seconds, on any lecturer phone.
+A student with no check-in is absent once attendance has ended, so nothing has to be undone when attendance is reopened. Signing in on a new phone brings the attendance back as well.
+
 **Demo accounts and old links.** The classroom link contains the schedule, the hall and the classroom's secret. The code is worked out from the secret, the lecture and the time, so both phones show the same code **without a server**. Both phones need automatic date and time.
 
 - Changed the schedule or the hall? Share the link again. Students open it and tap *Update classroom*.
 
-Either way, the lecturer's list does **not** yet show check-ins made on other phones (that is the next step, see section 6).
+For demo accounts and old links the lecturer's list does **not** show check-ins made on other phones: attendance stays on each phone (use *With one phone* above).
 
 *Reset demo data* (Account tab) starts over.
 
@@ -106,8 +114,9 @@ the location is pretend (the hall is already set, so check-in shows Present at o
 | Classrooms and schedule | Real. A real account's classrooms are saved on the phone first and then online (so they also work without internet, and a new phone gets them back). Classrooms of demo and MOE accounts stay on the phone |
 | Classroom link | A real lecturer's link only holds the classroom's id, and the student's phone fetches the classroom from the server. A demo account's link carries the whole classroom and needs no server |
 | Students joining | Real accounts: each student who joins is saved online, so the lecturer sees them from any phone, with name and matric no. |
-| Changing class code | Every 15 s (the previous code still works 5 s longer). Not secure yet, because the secret is sent to every student (inside the link, or from the server) |
-| Lecturer's dashboard | The list of students is real (from the server). Their attendance only shows check-ins made on the same phone until the next step |
+| Changing class code | Every 15 s (the previous code still works 5 s longer). Worked out and checked on the phones, so not secure: the secret is sent to every student (inside the link, or from the server) |
+| Attendance (real accounts) | Real. Start, end, reopen, check-in, approve and reject are saved on the server first, and every phone sees them within seconds. The code is still checked on the student's phone. Attendance of demo and MOE classrooms stays on the phone |
+| Lecturer's dashboard | Real for a real account's classrooms: the students and what they checked in, from any phone. Demo and MOE classrooms show only what was checked in on the same phone |
 | GPS check | Uses real GPS. Blocks far-away locations. Fake GPS is detected only by the Android app, not the web app. Unsure results are Pending. It cannot tell rooms or floors apart |
 | Campus Wi-Fi check | **Not built** |
 | MC letters and records | Saved on that phone only |
@@ -117,7 +126,7 @@ the location is pretend (the hall is already set, so check-in shows Present at o
 | Folder | What is inside |
 |---|---|
 | `src/app` | Screens (each file is one screen; `_layout.tsx` files set up navigation) |
-| `src/logic` | The rules: class code, class links, location check, check-in, records, dates, the checks for registering and signing in (`online-account.ts`), and how classrooms are saved online and kept the same on every phone (`online-classrooms.ts` and `sync-engine.ts`) |
+| `src/logic` | The rules: class code, class links, location check, check-in, records, dates, the checks for registering and signing in (`online-account.ts`), how classrooms are saved online and kept the same on every phone (`online-classrooms.ts` and `sync-engine.ts`), and how attendance is saved online (`online-attendance.ts`) |
 | `src/hooks` | Small helpers for screens, including the one that runs the background sync (`use-online-sync.ts`) |
 | `src/data` | Data types, sample data and `store.tsx` (what the screens read and change) |
 | `src/backend` | The online service (Firebase): register, sign in, and read and write the database, with plain web requests |
@@ -187,7 +196,14 @@ It uses Google's **Firebase** on the free *Spark* plan (no card): *Authenticatio
 - `userClasses/<account id>/<id>` is each person's own list of classrooms, so a new phone can find them. Nobody can read another person's list.
 - The phone saves every change first and sends it a moment later. Each change adds 1 to the classroom's version number (`rev`): a phone that sees a bigger number on the server takes the server's classroom, one that sees a smaller number sends its own.
   So **do not change the same classroom on two phones at the same time**. The one with more changes wins and the other's changes are lost.
-- Attendance and MC letters are not online yet (section 6).
+- **Attendance** is saved in two places. `sessions/<id>/n<lecture number>` says whether attendance is `open` or `closed`: only that classroom's lecturer can change it, and the lecturer and the students who joined can read it.
+  `attendance/<id>/n<lecture number>/<account id>` is one student's check-in (present, or pending until the lecturer decides, a note and the time).
+  A student can write only their own, only while attendance is open, and cannot change one the lecturer has already decided. The lecturer can read and change every student's.
+  Nobody is saved as absent by the app: a student with no check-in is absent once attendance has ended.
+  Every one of these goes to the server first; the phone only shows it as done when the server said yes.
+  The lecture page (lecturer) and the check-in page (student) ask the server every 4 seconds, and everything else every 45 seconds.
+- Lectures are saved under a number that is never used again (even after a lecture is removed), so a new lecture never inherits an old one's attendance.
+- MC letters are not online yet (section 6).
 
 **One-time setup** (about 10 minutes, with any Google account):
 
@@ -196,8 +212,8 @@ It uses Google's **Firebase** on the free *Spark* plan (no card): *Authenticatio
 3. *Build → Realtime Database → Create database.* Pick a location near you (for example Singapore) and start in **locked mode**.
 4. *Realtime Database → Rules:* paste the whole of `database.rules.json`, change `CHANGE-THIS-LECTURER-CODE` to your own secret code (letters, digits and dashes), and press **Publish**.
    Give that code only to real lecturers. Do not commit the changed file.
-   **Whenever a new version of the app changes `database.rules.json`** (like the one that put classrooms online), paste the new file again, put your same code in, and Publish.
-   Until you do, sign-in keeps working but classrooms do not save, and the app says "the database rules may need updating".
+   **Whenever a new version of the app changes `database.rules.json`** (like the ones that put classrooms and then attendance online), paste the new file again, put your same code in, and Publish.
+   Until you do, sign-in keeps working but classrooms or attendance do not save, and the app says "the database rules may need updating".
 5. In `src/constants/config.ts` set `FIREBASE_API_KEY` and `FIREBASE_DATABASE_URL` (the address at the top of the *Data* tab).
    Both are **public** settings, not secrets: every copy of the app contains them. The rules are what keep the data safe, so never leave the database in *test mode*.
 6. Commit and push. The web app is published again in about a minute.
@@ -207,7 +223,8 @@ Do not turn on **App Check** enforcement for this project: the app does not send
 
 **If a message comes up.** *"Sign-in is not switched on in Firebase yet"*: step 2 was skipped.
 *"the database rules may be missing or wrong"*: step 4 was skipped, or the rules were not published.
-*"The server refused to save your classrooms … the database rules may need updating"*: the rules from the newest `database.rules.json` were not published yet (step 4).
+*"The server refused to save your classrooms …"* or *"The server refused to share attendance … the database rules may need updating"*: the rules from the newest `database.rules.json` were not published yet (step 4).
+*"The server did not allow that. Open the classroom page and wait a moment so it is saved online …"*, when starting attendance: the classroom is not saved online yet (wait a few seconds, check the internet), or step 4 was skipped.
 *"The app’s Firebase key was refused"*: the `apiKey` in step 5 is wrong or was restricted.
 *"Could not reach the server"*: check the internet connection.
 
@@ -222,11 +239,11 @@ In *Authentication → Users*, open the person's `<matric no.>@matrixspace.examp
 - Anyone who learns the lecturer code can register as a lecturer. If it leaks, change the code in the rules and tell the real lecturers.
   Lecturers who registered earlier stay lecturers.
 - *Account → Erase everything on this phone* clears the phone only. The account and its classrooms stay online, and signing in again brings the classrooms back.
-  Changes that were not saved online yet, attendance and MC letters are lost.
+  Changes that were not saved online yet and MC letters are lost. Attendance of a real account's classrooms comes back from the server.
 - A classroom cannot be deleted yet (the rules do not allow it, and the app has no button for it).
 - Anyone who is signed in and learns a classroom's id can read the classroom, including the secret that makes its attendance codes. The id is only in the link, which the lecturer chooses to share.
-  The attendance step replaces the secret with a code the server checks.
-- The code that students type for attendance is still worked out on the phone, so a determined student can cheat. A real fix has to run on a server (section 6).
+- The code that students type for attendance is still worked out and checked on the phone, so a determined student can cheat, for example by working the code out from the secret and sending a check-in that skips the location check.
+  A real fix has to run on a server (section 6). What the server does check: only the classroom's lecturer starts or ends attendance, only a student who joined can check in, only for themselves and only while attendance is open.
 - The free plan has limits and no support. That is plenty for one class, but check them before using it for a whole college.
 - This is a school project, not a security-audited system. Do not store anything more sensitive than names and matric numbers.
 
@@ -297,10 +314,9 @@ The icons are a simple placeholder design: to use your group's logo, replace the
 
 ## 6. Next step: put everything on the server
 
-Accounts, classrooms and join links are online now (see *Online accounts* in section 5). The next steps, one at a time, each with its own database rules to publish:
+Accounts, classrooms, join links and attendance are online now (see *Online accounts* in section 5). The next step, with its own database rules to publish:
 
-1. **Attendance live on the lecturer's screen:** check-ins saved on the server, so the lecturer sees every student, not only the ones on the same phone.
-2. **MC letters:** saved online. Photos cannot use Firebase Storage on the free plan, so they would be shrunk and saved in the database.
+1. **MC letters:** saved online. Photos cannot use Firebase Storage on the free plan, so they would be shrunk and saved in the database.
 
 After that: an official list from the college (who is really a lecturer, which class a student is in, so nobody can simply choose to be one),
 attendance codes made and checked on the server (so the secret never leaves it), and a campus Wi-Fi check.

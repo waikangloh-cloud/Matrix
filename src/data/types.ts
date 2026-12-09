@@ -39,6 +39,7 @@ export type Classroom = {
   hall: Coordinates | null;
   lectures: Lecture[];
   studentIds: string[]; // who joined (online: the account ids the server lists; otherwise on this phone)
+  seq?: number; // the highest lecture number ever used, so a number is never used twice after a lecture is removed
   rev: number; // goes up each time the lecturer changes the classroom
   savedRev?: number; // online classrooms: the rev the server has. Different from rev = not saved online yet
 };

@@ -16,7 +16,7 @@
 import type { Classroom, Lecture, Role, User } from '@/data/types';
 
 import { errorCode, UID_PATTERN, type Backend } from '../backend/firebase';
-import { lectureNumber, MAX_LECTURES } from './classroom';
+import { highestNumber, lectureNumber, MAX_LECTURES } from './classroom';
 import { byTime, isDateKey, isTime } from './dates';
 import { cleanIdNumber, emailFor } from './online-account';
 import { ID_NUMBER_PATTERN } from './people';
@@ -39,6 +39,7 @@ export type ServerClassroom = {
   lecturerName: string;
   secret: string;
   rev: number;
+  seq?: number; // only when lectures were removed: the highest lecture number ever used
   hall?: { latitude: number; longitude: number };
   lectures?: Record<string, ServerLecture>;
 };
@@ -53,6 +54,8 @@ export function classroomToServer(classroom: Classroom): ServerClassroom {
     secret: classroom.secret,
     rev: classroom.rev,
   };
+  // Without a removed lecture, "highest number used" is just the highest number there, so there is nothing to say.
+  if (classroom.seq !== undefined && classroom.seq > highestNumber(classroom.lectures)) out.seq = classroom.seq;
   if (classroom.hall) out.hall = { latitude: classroom.hall.latitude, longitude: classroom.hall.longitude };
   if (classroom.lectures.length > 0) {
     out.lectures = {};
@@ -64,7 +67,7 @@ export function classroomToServer(classroom: Classroom): ServerClassroom {
 }
 
 // One line of tidy text, or null if it is not text, is empty or is too long.
-function tidy(value: unknown, max: number) {
+export function tidy(value: unknown, max: number) {
   if (typeof value !== 'string') return null;
   const text = value.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
   return text !== '' && text.length <= max ? text : null;
@@ -108,7 +111,7 @@ export function classroomFromServer(id: string, value: unknown): Classroom | nul
   }
   lectures.sort(byTime);
 
-  return {
+  const classroom: Classroom = {
     id,
     subject,
     className,
@@ -121,6 +124,8 @@ export function classroomFromServer(id: string, value: unknown): Classroom | nul
     studentIds: [],
     rev: v.rev,
   };
+  if (typeof v.seq === 'number' && Number.isInteger(v.seq) && v.seq >= 0 && v.seq <= 99_999) classroom.seq = v.seq;
+  return classroom;
 }
 
 // The students who joined, as the people the screens know about. Anything that does not look right is skipped.

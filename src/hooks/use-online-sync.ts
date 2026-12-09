@@ -1,11 +1,12 @@
-// Keeps an online account's classrooms in step with the server while the app is open: when the app opens
-// (or the person signs in), every 45 seconds, when the app comes back to the front, and a moment after a
-// lecturer changes a classroom. The work itself is in logic/sync-engine.ts.
+// Keeps an online account's classrooms and attendance in step with the server while the app is open: when the
+// app opens (or the person signs in), every 45 seconds, when the app comes back to the front, and a moment after
+// a lecturer changes a classroom. The work itself is in logic/sync-engine.ts.
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { backend } from '@/backend';
-import type { Classroom, User } from '@/data/types';
+import type { AttendanceRecord, BlockedAttempt, Classroom, SessionState, User } from '@/data/types';
+import type { Attendance } from '@/logic/online-attendance';
 import { isDirty, type Shared } from '@/logic/online-classrooms';
 import { IDLE, makeSyncEngine, type SyncStatus } from '@/logic/sync-engine';
 
@@ -16,17 +17,23 @@ type Options = {
   ready: boolean; // false while the app is still restoring the saved sign-in
   user: User | null;
   classrooms: Classroom[];
+  // What the phone has about attendance (check-ins, blocked attempts, attendance sessions, finished lectures already copied).
+  records: AttendanceRecord[];
+  blocked: BlockedAttempt[];
+  sessions: Record<string, SessionState>;
+  pulled: Record<string, boolean>;
   apply: (update: (shared: Shared) => Shared) => void; // puts what sync found into the phone's data
+  applyAttendance: (update: (attendance: Attendance) => Attendance) => void; // the same for attendance
 };
 
-export function useOnlineSync({ ready, user, classrooms, apply }: Options) {
+export function useOnlineSync({ ready, user, classrooms, records, blocked, sessions, pulled, apply, applyAttendance }: Options) {
   const [status, setStatus] = useState<SyncStatus>(IDLE);
-  const [engine] = useState(() => makeSyncEngine({ backend, apply, report: setStatus }));
+  const [engine] = useState(() => makeSyncEngine({ backend, apply, applyAttendance, report: setStatus }));
 
   // This one is first, so the effects below always find the engine up to date.
   useEffect(() => {
-    engine.update({ user, classrooms, ready });
-  }, [engine, user, classrooms, ready]);
+    engine.update({ user, classrooms, ready, attendance: { records, blocked, sessions, pulled } });
+  }, [engine, user, classrooms, ready, records, blocked, sessions, pulled]);
 
   const uid = ready && user?.source === 'online' ? user.id : null;
 
@@ -58,6 +65,8 @@ export function useOnlineSync({ ready, user, classrooms, apply }: Options) {
   }, [engine, waiting]);
 
   const syncNow = useCallback(() => engine.run(), [engine]);
+  // Looks at one lecture only (for the screens that show it live).
+  const refreshLecture = useCallback((lectureId: string) => engine.refreshLecture(lectureId), [engine]);
   // A message that belongs to somebody who signed in before is not shown to the next person.
-  return { status: status.uid === uid ? status : IDLE, syncNow };
+  return { status: status.uid === uid ? status : IDLE, syncNow, refreshLecture };
 }

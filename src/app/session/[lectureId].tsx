@@ -1,28 +1,34 @@
 // Lecturer: show the changing code, watch students' check-ins, verify pending ones.
+// For an online classroom the check-ins come from the server and show up here within a few seconds.
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Modal, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { HomeLink } from '@/components/home-link';
 import { LectureBox } from '@/components/lecture-box';
-import { Body, Button, Card, Muted, Notice, Row, Screen, StatusBadge, StatusTiles, Title } from '@/components/ui';
+import { Body, Button, Card, Muted, Notice, Row, Screen, StatusBadge, StatusTiles, Title, type Message } from '@/components/ui';
 import { useColors } from '@/constants/colors';
 import { CONFIG } from '@/constants/config';
 import { useApp } from '@/data/store';
+import { useLiveLecture } from '@/hooks/use-live-lecture';
 import { useNow } from '@/hooks/use-now';
 import { codeFor, secondsLeft } from '@/logic/attendance-code';
 import { classTitle, findLecture, studentsOf } from '@/logic/classroom';
+import { isOnlineClassroom } from '@/logic/online-attendance';
 import { personTag } from '@/logic/people';
 import { statusOf, summarise } from '@/logic/records';
 
 export default function SessionScreen() {
   const { lectureId } = useLocalSearchParams<{ lectureId: string }>();
-  const { user, data, people, addRecord, openSession, closeSession, removeLecture } = useApp();
+  const { user, data, people, openSession, closeSession, reviewCheckIn, removeLecture } = useApp();
   const colors = useColors();
   const { width } = useWindowDimensions();
   const now = useNow(500);
   const [slide, setSlide] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [working, setWorking] = useState(false); // waiting for the server
+  const [message, setMessage] = useState<Message | null>(null);
+  useLiveLecture(lectureId); // an online classroom: look at who has checked in every few seconds
 
   const found = findLecture(data.classrooms, lectureId);
   if (!user || !found || found.classroom.lecturerId !== user.id) {
@@ -44,6 +50,16 @@ export default function SessionScreen() {
   }));
   const { counts } = summarise(rows.flatMap((row) => (row.status ? [{ status: row.status }] : [])));
   const blocked = data.blocked.filter((b) => b.lectureId === lecture.id);
+  const online = isOnlineClassroom(classroom);
+
+  // Runs something that goes to the server first (start, end, approve, reject) and shows what went wrong.
+  async function run(work: Promise<string | null>) {
+    setWorking(true);
+    setMessage(null);
+    const problem = await work;
+    if (problem) setMessage({ tone: 'error', text: problem });
+    setWorking(false);
+  }
 
   function remove() {
     if (!confirmRemove) {
@@ -71,14 +87,16 @@ export default function SessionScreen() {
           <Text style={[styles.code, { color: colors.text }]}>{code}</Text>
           <Muted>New code in {left} s</Muted>
           <Button title="Show on slide" onPress={() => setSlide(true)} />
-          <Button variant="danger" title="End attendance" onPress={() => closeSession(lecture.id)} />
+          <Button variant="danger" title="End attendance" loading={working} onPress={() => void run(closeSession(lecture.id))} />
         </Card>
       ) : (
         <Button
           title={session === 'closed' ? 'Reopen attendance' : 'Start attendance'}
-          onPress={() => openSession(lecture.id)}
+          loading={working}
+          onPress={() => void run(openSession(lecture.id))}
         />
       )}
+      {message && <Notice tone={message.tone}>{message.text}</Notice>}
 
       <Title>Students</Title>
       <StatusTiles counts={counts} />
@@ -92,29 +110,27 @@ export default function SessionScreen() {
           {note && <Muted>{note}</Muted>}
           {status === 'pending' && (
             <Row>
-              <Button
-                title="Approve"
-                onPress={() =>
-                  addRecord({ studentId: student.id, lectureId: lecture.id, status: 'present', note: 'Approved by lecturer' })
-                }
-              />
+              <Button title="Approve" disabled={working} onPress={() => void run(reviewCheckIn(lecture.id, student.id, true))} />
               <Button
                 variant="danger"
                 title="Reject"
-                onPress={() =>
-                  addRecord({ studentId: student.id, lectureId: lecture.id, status: 'absent', note: 'Rejected by lecturer' })
-                }
+                disabled={working}
+                onPress={() => void run(reviewCheckIn(lecture.id, student.id, false))}
               />
             </Row>
           )}
         </Card>
       ))}
-      <Muted>The list updates by itself. Demo: it shows check-ins made on this phone only.</Muted>
+      <Muted>
+        {online
+          ? 'The list updates by itself every few seconds. A student who has not checked in by the time you end attendance is marked absent.'
+          : 'The list updates by itself. Demo: it shows check-ins made on this phone only.'}
+      </Muted>
 
       {blocked.length > 0 && <Title>Blocked attempts</Title>}
       {blocked.map((attempt, index) => (
         <Notice key={index} tone="error">
-          {attempt.time} · {attempt.studentId}: {attempt.reason}
+          {attempt.time} · {people.find((p) => p.id === attempt.studentId)?.name ?? attempt.studentId}: {attempt.reason}
         </Notice>
       ))}
 

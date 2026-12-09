@@ -1,4 +1,5 @@
-// Student: enter the class code and send attendance.
+// Student: enter the class code and send attendance. For an online classroom the server has to accept it: the
+// lecturer must have started attendance, and the student sees at once if it could not be sent.
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
@@ -8,17 +9,19 @@ import { LectureBox } from '@/components/lecture-box';
 import { Body, Button, Card, Field, Muted, Notice, Screen, StatusBadge, type Message } from '@/components/ui';
 import { CONFIG } from '@/constants/config';
 import { useApp } from '@/data/store';
+import { useLiveLecture } from '@/hooks/use-live-lecture';
 import { useNow } from '@/hooks/use-now';
 import { codeFor, isCodeValid, secondsLeft } from '@/logic/attendance-code';
 import { judgeCheckIn, whyCannotCheckIn } from '@/logic/check-in';
 import { findLecture } from '@/logic/classroom';
-import { formatTime, isClassNow } from '@/logic/dates';
+import { isClassNow } from '@/logic/dates';
 import { getPosition } from '@/logic/get-position';
+import { isOnlineClassroom } from '@/logic/online-attendance';
 import { findRecord, statusOf } from '@/logic/records';
 
 export default function CheckInScreen() {
   const { lectureId } = useLocalSearchParams<{ lectureId: string }>();
-  const { user, data, addRecord, addBlockedAttempt } = useApp();
+  const { user, data, sendCheckIn } = useApp();
   const [code, setCode] = useState('');
   const [message, setMessage] = useState<Message | null>(null);
   const [sending, setSending] = useState(false);
@@ -26,6 +29,8 @@ export default function CheckInScreen() {
   const now = useNow(500);
 
   const found = findLecture(data.classrooms, lectureId);
+  // An online classroom: watch the server for attendance starting, ending or being decided, until marked present.
+  useLiveLecture(lectureId, !(user && findRecord(data.records, user.id, lectureId)?.status === 'present'));
   if (!user || !found || !found.classroom.studentIds.includes(user.id)) {
     return (
       <Screen>
@@ -35,6 +40,7 @@ export default function CheckInScreen() {
   }
 
   const { classroom, lecture } = found;
+  const online = isOnlineClassroom(classroom);
   const studentId = user.id;
   const record = findRecord(data.records, studentId, lecture.id);
   const { status } = statusOf(data.records, studentId, lecture, new Date(now), data.sessions[lecture.id]);
@@ -54,10 +60,15 @@ export default function CheckInScreen() {
     setMessage(null);
     const position = await getPosition();
     const result = judgeCheckIn(classroom.hall, position, CONFIG.hallRadiusMeters);
-    const entry = { studentId, lectureId: lecture.id };
 
     if (result.accepted) {
-      addRecord({ ...entry, status: result.status, note: result.message });
+      const problem = await sendCheckIn(lecture.id, { kind: 'checked', status: result.status, note: result.message });
+      if (problem) {
+        // Online and the server said no (or could not be reached): nothing was sent, and the code stays so it can be tried again.
+        setMessage({ tone: 'error', text: `Not sent. ${problem}` });
+        setSending(false);
+        return;
+      }
       setMessage({
         tone: result.status === 'present' ? 'ok' : 'warn',
         text:
@@ -66,7 +77,7 @@ export default function CheckInScreen() {
             : `Attendance sent, waiting for your lecturer to verify. ${result.message}`,
       });
     } else {
-      addBlockedAttempt({ ...entry, time: formatTime(new Date(pressedAt)), reason: result.message });
+      await sendCheckIn(lecture.id, { kind: 'blocked', reason: result.message }); // the lecturer sees why; the student sees it below
       setMessage({ tone: 'error', text: `Not sent. ${result.message}` });
     }
     setCode('');
@@ -81,9 +92,12 @@ export default function CheckInScreen() {
       </LectureBox>
 
       {blocker ? (
-        !message && <Notice tone="info">{blocker}</Notice>
+        message?.tone !== 'ok' && <Notice tone="info">{blocker}</Notice>
       ) : (
         <>
+          {online && data.sessions[lecture.id] !== 'open' && (
+            <Notice tone="info">Your lecturer has not started attendance yet. When they do, type the code from their screen.</Notice>
+          )}
           <Muted>Type the code shown on your lecturer’s slide. It changes every {CONFIG.codePeriodSeconds} seconds.</Muted>
           <Field label="Class code" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} />
           <Button title="Send" onPress={send} disabled={code.length !== 6} loading={sending} />
@@ -95,9 +109,10 @@ export default function CheckInScreen() {
         </>
       )}
 
-      {message && <Notice tone={message.tone}>{message.text}</Notice>}
+      {/* An old warning or error is stale once something stops the student from sending (attendance ended, already decided). */}
+      {message && (message.tone === 'ok' || !blocker) && <Notice tone={message.tone}>{message.text}</Notice>}
 
-      {CONFIG.showTestTools && !blocker && (
+      {CONFIG.showTestTools && !blocker && !online && (
         <Card>
           <Muted>Demo only: lets you test with one phone.</Muted>
           {showCode && (

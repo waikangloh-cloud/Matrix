@@ -55,6 +55,9 @@
         "rev": {
           ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"
         },
+        "seq": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999"
+        },
         "hall": {
           ".validate": "newData.hasChildren(['latitude', 'longitude'])",
           "latitude": {
@@ -122,6 +125,45 @@
         "$classId": {
           ".write": "auth != null && auth.uid === $uid",
           ".validate": "$classId.matches(/^[a-z0-9-]{3,24}$/) && ((newData.val() === 'lecturer' && root.child('classrooms/' + $classId + '/lecturerId').val() === $uid) || (newData.val() === 'student' && root.child('members/' + $classId + '/' + $uid).exists()))"
+        }
+      }
+    },
+
+    "sessions": {
+      "$classId": {
+        ".read": "auth != null && (root.child('classrooms/' + $classId + '/lecturerId').val() === auth.uid || root.child('members/' + $classId + '/' + auth.uid).exists())",
+        "$lectureKey": {
+          ".write": "auth != null && root.child('classrooms/' + $classId + '/lecturerId').val() === auth.uid",
+          ".validate": "$lectureKey.matches(/^n[0-9]{1,5}$/) && newData.isString() && (newData.val() === 'open' || newData.val() === 'closed')"
+        }
+      }
+    },
+
+    "attendance": {
+      "$classId": {
+        "$lectureKey": {
+          ".read": "auth != null && root.child('classrooms/' + $classId + '/lecturerId').val() === auth.uid",
+          ".write": "auth != null && root.child('classrooms/' + $classId + '/lecturerId').val() === auth.uid",
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid && root.child('members/' + $classId + '/' + $uid).exists() && root.child('sessions/' + $classId + '/' + $lectureKey).val() === 'open' && (!data.child('status').exists() || data.child('status').val() === 'pending') && (newData.child('status').val() === 'present' || newData.child('status').val() === 'pending' || (!newData.child('status').exists() && newData.child('blocked').exists() && !data.child('status').exists()))",
+            ".validate": "$lectureKey.matches(/^n[0-9]{1,5}$/) && newData.hasChildren(['at'])",
+            "status": {
+              ".validate": "newData.isString() && (newData.val() === 'present' || newData.val() === 'pending' || newData.val() === 'absent')"
+            },
+            "note": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 120"
+            },
+            "blocked": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 120"
+            },
+            "at": {
+              ".validate": "newData.isNumber() && newData.val() > 0"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
         }
       }
     }
