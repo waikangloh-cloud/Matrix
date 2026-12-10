@@ -24,7 +24,7 @@ export const CONFIG = {
   // (On the web, links use the address the web app was opened from.)
   webAppUrl: 'https://waikangloh-cloud.github.io/Matrix',
 
-  // Sign in with matric no. or staff no. + password, kept online by Firebase.
+  // Sign in with matric no. or lecturer code + password, kept online by Firebase.
   firebaseApiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY || FIREBASE_API_KEY,
   firebaseDatabaseUrl: process.env.EXPO_PUBLIC_FIREBASE_DATABASE_URL || FIREBASE_DATABASE_URL,
 

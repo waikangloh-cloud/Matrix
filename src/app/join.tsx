@@ -78,7 +78,7 @@ function OnlineJoin({ id, code }: { id: string; code: string }) {
       <Screen>
         <Title>Classroom link</Title>
         <Notice tone="warn">
-          This classroom is saved online, so it needs a MatrixSpace account made with a matric no. or staff no. Sign out, then
+          This classroom is saved online, so it needs a MatrixSpace account made with a matric no. or lecturer code. Sign out, then
           register with yours.
         </Notice>
       </Screen>

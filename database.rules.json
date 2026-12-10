@@ -15,7 +15,7 @@
           ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
         },
         "role": {
-          ".validate": "newData.val() === 'student' || (newData.val() === 'lecturer' && newData.parent().child('lecturerCode').val() === 'CHANGE-THIS-LECTURER-CODE')"
+          ".validate": "newData.val() === 'student' || newData.val() === 'lecturer'"
         },
         "className": {
           ".validate": "newData.isString() && newData.val().length <= 20"

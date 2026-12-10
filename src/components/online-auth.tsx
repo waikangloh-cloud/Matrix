@@ -1,4 +1,4 @@
-// Sign in, or register, with a matric no. (students) or a staff no. (lecturers) and a password.
+// Sign in, or register, with a matric no. (students) or a lecturer code (lecturers) and a password.
 // The checks and the server calls are in logic/online-account.ts; this file is only the form.
 import { useState } from 'react';
 
@@ -18,7 +18,6 @@ export function OnlineAuth() {
   const [idNumber, setIdNumber] = useState('');
   const [name, setName] = useState('');
   const [className, setClassName] = useState('');
-  const [lecturerCode, setLecturerCode] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -26,7 +25,7 @@ export function OnlineAuth() {
   const [error, setError] = useState<string | null>(null);
 
   const registering = mode === 'register';
-  const idLabel = !registering ? 'Matric no. or staff no.' : role === 'lecturer' ? 'Staff no.' : 'Matric no.';
+  const idLabel = !registering ? 'Matric no. or lecturer code' : role === 'lecturer' ? 'Lecturer code' : 'Matric no.';
 
   function switchTo(next: Mode) {
     if (busy) return;
@@ -39,7 +38,7 @@ export function OnlineAuth() {
     setBusy(true);
     setError(null);
     const result = registering
-      ? await registerOnline(backend, { role, idNumber, name, className, lecturerCode, password, confirm })
+      ? await registerOnline(backend, { role, idNumber, name, className, password, confirm })
       : await signInOnlineAccount(backend, idNumber, password);
     setBusy(false);
     if (result.ok) signInOnline(result.user); // from here the app shows the signed-in screens
@@ -55,7 +54,7 @@ export function OnlineAuth() {
       <Muted>
         {registering
           ? 'New here? Register once with your number. After that, sign in on any phone.'
-          : 'Sign in with the matric no. or staff no. you registered with.'}
+          : 'Sign in with the matric no. or lecturer code you registered with.'}
       </Muted>
 
       {registering && (
@@ -89,18 +88,7 @@ export function OnlineAuth() {
         />
       )}
       {registering && role === 'lecturer' && (
-        <>
-          <Field
-            label="Lecturer code"
-            value={lecturerCode}
-            onChangeText={setLecturerCode}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            autoComplete="off"
-            maxLength={40}
-          />
-          <Muted>Lecturers need the lecturer code from the app owner. Only choose Lecturer if you are one.</Muted>
-        </>
+        <Muted>Your lecturer code is the name you sign in with, like a student&apos;s matric no. Only choose Lecturer if you are one.</Muted>
       )}
 
       <Field

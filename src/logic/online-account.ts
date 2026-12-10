@@ -1,4 +1,6 @@
-// Register and sign in with a matric no. (students) or a staff no. (lecturers) plus a password.
+// Register and sign in with a matric no. (students) or a lecturer code (lecturers) plus a password.
+// A lecturer's own lecturer code works exactly like a student's matric no.: it is the name they
+// register and sign in with. There is no shared "lecturer code" to hand out any more.
 //
 // How it works:
 //   - Firebase Authentication wants an email and a password. A matric no. is not an email, so the app
@@ -7,8 +9,8 @@
 //     email. The Firebase console can only send one, so the app owner deletes the account there and
 //     the person registers again with the same number.)
 //   - The person's details (name, role, class) are saved in the database at profiles/<account id>.
-//     The rules in database.rules.json let only that person read or write it, check that the number
-//     matches the account, and ask for the lecturer code before someone can become a lecturer.
+//     The rules in database.rules.json let only that person read or write it, and check that the
+//     number matches the account.
 //   - Any phone that signs in with the same number and password gets the same details back.
 // The checks and the messages are plain functions, so they can be tested without a phone.
 import type { Role, User } from '@/data/types';
@@ -24,7 +26,6 @@ export type RegisterInput = {
   idNumber: string;
   name: string;
   className: string;
-  lecturerCode: string;
   password: string;
   confirm: string;
 };
@@ -36,13 +37,11 @@ type Profile = { matric: string; name: string; role: Role; className?: string };
 
 // ---- Checking what the person typed ----
 
-const CODE_PATTERN = /^[A-Z0-9-]{4,40}$/;
-
 export const cleanIdNumber = (text: string) => text.replace(/\s+/g, '').toUpperCase();
-export const cleanLecturerCode = (text: string) => text.replace(/\s+/g, '').toUpperCase();
 export const emailFor = (idNumber: string) => `${cleanIdNumber(idNumber).toLowerCase()}@${ID_DOMAIN}`;
 
-const numberWord = (role?: Role) => (role === 'lecturer' ? 'staff no.' : role === 'student' ? 'matric no.' : 'matric no. or staff no.');
+const numberWord = (role?: Role) =>
+  role === 'lecturer' ? 'lecturer code' : role === 'student' ? 'matric no.' : 'matric no. or lecturer code';
 
 // Returns what is wrong with the number, or null if it is fine.
 export function checkIdNumber(text: string, role?: Role) {
@@ -71,8 +70,6 @@ export function checkRegisterForm(input: RegisterInput) {
   if (input.role === 'student') {
     const classProblem = checkProfileForm('student', input.className);
     if (classProblem) return classProblem;
-  } else if (!CODE_PATTERN.test(cleanLecturerCode(input.lecturerCode))) {
-    return 'Type the lecturer code you were given.';
   }
   const passwordProblem = checkPassword(input.password, input.idNumber);
   if (passwordProblem) return passwordProblem;
@@ -85,7 +82,7 @@ export function checkRegisterForm(input: RegisterInput) {
 // "account" = making or checking the account; "details" = reading or saving the person's details.
 export type Step = 'account' | 'details';
 
-export function describeBackendError(code: string, step: Step, role?: Role) {
+export function describeBackendError(code: string, step: Step) {
   switch (code) {
     case 'NETWORK':
       return 'Could not reach the server. Check your internet and try again.';
@@ -109,7 +106,6 @@ export function describeBackendError(code: string, step: Step, role?: Role) {
     case 'API_KEY_BLOCKED':
       return 'The app’s Firebase key was refused. Tell the app owner.';
     case 'PERMISSION_DENIED':
-      if (step === 'details' && role === 'lecturer') return 'The lecturer code is not right.';
       if (step === 'details') return 'The server refused your details. Tell the app owner: the database rules may be missing or wrong.';
       return 'The server did not allow that. Tell the app owner.';
     case 'DB_NOT_FOUND':
@@ -139,12 +135,10 @@ function readProfile(value: unknown): Profile | null {
   return null;
 }
 
-// What a new account saves. A lecturer also sends the code; the rules compare it with the real one.
-function buildProfile(idNumber: string, input: RegisterInput): Profile & { lecturerCode?: string } {
+// What a new account saves. (A lecturer's own lecturer code is saved as `matric`, like a student's matric no.)
+function buildProfile(idNumber: string, input: RegisterInput): Profile {
   const name = cleanPersonName(input.name);
-  if (input.role === 'lecturer') {
-    return { matric: idNumber, name, role: 'lecturer', lecturerCode: cleanLecturerCode(input.lecturerCode) };
-  }
+  if (input.role === 'lecturer') return { matric: idNumber, name, role: 'lecturer' };
   return { matric: idNumber, name, role: 'student', className: cleanClassName(input.className) };
 }
 
@@ -172,7 +166,7 @@ export async function registerOnline(backend: Backend, input: RegisterInput): Pr
     } catch (error) {
       if (errorCode(error) !== 'EMAIL_EXISTS') throw error;
       // The number is taken. Maybe this person started registering earlier and stopped half way
-      // (for example with a wrong lecturer code): the same password lets them carry on.
+      // (for example the database rules were not published yet): the same password lets them carry on.
       try {
         uid = await backend.signIn(email, input.password);
       } catch (second) {
@@ -196,7 +190,7 @@ export async function registerOnline(backend: Backend, input: RegisterInput): Pr
     return { ok: true, user: userFrom(uid, profile) };
   } catch (error) {
     await backend.signOut(); // never leave a half-finished sign-in behind
-    return { ok: false, message: describeBackendError(errorCode(error), step, input.role) };
+    return { ok: false, message: describeBackendError(errorCode(error), step) };
   }
 }
 

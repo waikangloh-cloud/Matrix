@@ -2,7 +2,7 @@
 export type Role = 'student' | 'lecturer';
 
 // A person using the app. Demo people are listed in sample-data.ts. A real person is one of:
-//   'online'  registered with a matric no. (student) or staff no. (lecturer) and a password. The
+//   'online'  registered with a matric no. (student) or lecturer code (lecturer) and a password. The
 //             server keeps the details, so any phone can sign in. "id" is the online account's id.
 //   'google'  signed in with an MOE (Google) account: the name and email come from Google, the role
 //             and class from the person. Only saved on this phone.
@@ -13,7 +13,7 @@ export type User = {
   role: Role;
   className?: string;
   source?: 'google' | 'online'; // missing = a demo person
-  matric?: string; // the matric no. or staff no. of an 'online' person
+  matric?: string; // the matric no. or lecturer code of an 'online' person
 };
 
 export type Coordinates = { latitude: number; longitude: number };

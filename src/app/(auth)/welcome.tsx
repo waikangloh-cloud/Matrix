@@ -49,7 +49,7 @@ function SignInOptions() {
     );
   }
 
-  // The main way in: matric no. (student) or staff no. (lecturer) and a password. The server remembers
+  // The main way in: matric no. (student) or lecturer code (lecturer) and a password. The server remembers
   // the person, so they can sign in on any phone.
   if (backend.ready) {
     return (

@@ -24,7 +24,7 @@ export default function LoginScreen() {
       <Title>Sign in</Title>
       <Muted>
         {backend.ready
-          ? 'Demo accounts only. For your real account, go back and sign in with your matric no. or staff no.'
+          ? 'Demo accounts only. For your real account, go back and sign in with your matric no. or lecturer code.'
           : googleSignInReady()
             ? 'Demo accounts only. To use your real MOE account, go back and tap “Sign in with MOE account”.'
             : 'Demo accounts only. Online sign-in is not set up in this copy of the app yet.'}

@@ -4,7 +4,7 @@
 
 An attendance app for students and lecturers, made with React Native + Expo (TypeScript).
 
-**This is a demo version.** The functions work. Accounts (matric no. or staff no. and a password) and a real lecturer's classrooms are saved online with Firebase,
+**This is a demo version.** The functions work. Accounts (matric no. or lecturer code, and a password) and a real lecturer's classrooms are saved online with Firebase,
 so a person can sign in on any phone and a student can join from any phone. Attendance and MC letters are still saved on each phone only (see section 6).
 
 ## 1. Run it
@@ -33,7 +33,7 @@ You need a laptop and a phone.
 ## 2. Try every function
 
 There are two ways in.
-A **real account** (once Firebase is set up: see *Online accounts* in section 5): tap *Register* and type your matric no. (or staff no.), your name, your class and a password.
+A **real account** (once Firebase is set up: see *Online accounts* in section 5): tap *Register* and type your matric no. (a lecturer types their own lecturer code), your name, your class (students only) and a password.
 Next time, on any phone, tap *Sign in* with the same number and password.
 A **demo account** works everywhere, with no setup: on the welcome screen tap *Use a demo account*, then *Fill in demo student* or *Fill in demo lecturer*, and sign in with the one-time code shown on screen.
 Never type a real password into the demo form.
@@ -44,7 +44,8 @@ Never type a real password into the demo form.
 | Lecturer | `lecturer1@moe-demo.example` | Name, lecturer |
 
 The one-time code is shown on screen (no email is sent). For demo accounts the role comes from the account.
-When you register for real, you choose *Student* (and type your class) or *Lecturer* (and type the lecturer code that the app owner gave you).
+When you register for real, you choose *Student* (and type your matric no. and your class) or *Lecturer* (and type your own lecturer code, the same way a student types a matric no.).
+There is no shared code to ask the app owner for.
 
 ### Lecturer
 
@@ -108,7 +109,7 @@ the location is pretend (the hall is already set, so check-in shows Present at o
 
 | Function | In this version |
 |---|---|
-| Register and sign in with a matric no. or staff no. | Real, once Firebase is set up (section 5). The number, name, role and class are saved online, so the same account works on any phone. Firebase checks the password and the phone never keeps it. Matric numbers are **not** checked against an official list yet, and a lecturer needs the lecturer code from the app owner |
+| Register and sign in with a matric no. or lecturer code | Real, once Firebase is set up (section 5). The number, name, role and class are saved online, so the same account works on any phone. Firebase checks the password and the phone never keeps it. Matric numbers and lecturer codes are **not** checked against an official list yet, so nobody checks that a "lecturer" really is one |
 | Sign-in with a demo account | Email + one-time code, demo accounts only. The details come from a list in the code. The one-time code is shown on screen and no email is sent. Works with no setup. The preview page has only this |
 | Sign-in with an MOE (Google) account | Built, but switched off (see the end of section 5) |
 | Classrooms and schedule | Real. A real account's classrooms are saved on the phone first and then online (so they also work without internet, and a new phone gets them back). Classrooms of demo and MOE accounts stay on the phone |
@@ -178,7 +179,7 @@ A real app needs a privacy policy first (MC letters, location and matric numbers
 
 ### Online accounts (Firebase)
 
-People register with a **matric no.** (students) or a **staff no.** (lecturers) and a password. The server remembers them, so they can sign in on any phone.
+People register with a **matric no.** (students) or their own **lecturer code** (lecturers) and a password. The server remembers them, so they can sign in on any phone.
 It uses Google's **Firebase** on the free *Spark* plan (no card): *Authentication* checks the password, and a *Realtime Database* keeps the profile
 (number, name, role and class). The app talks to Firebase with plain web requests (`src/backend/firebase.ts`), so nothing extra is installed.
 
@@ -188,8 +189,9 @@ It uses Google's **Firebase** on the free *Spark* plan (no card): *Authenticatio
 - *Register* creates the Firebase account and saves the profile at `profiles/<account id>`. *Sign in* on another phone reads it back.
 - The phone keeps a sign-in token, never the password. If the account is removed in the Firebase console, the phone signs out by itself.
   With no internet, a phone that is already signed in stays signed in.
-- A **lecturer** also types the **lecturer code**. The database rules check it on the server (`database.rules.json`), so an edited app cannot skip it.
-  Never put the real code in the repository, in this README, or in a screenshot.
+- A **lecturer** registers with their own **lecturer code**, exactly like a student uses a matric no. (it is saved in the same place, `matric`, and is the name they sign in with).
+  There is no shared secret code any more, so there is nothing to hand out, change or keep out of the repository.
+  (Older copies of the app also sent a `lecturerCode` field. The rules still allow it so those copies keep working, but it is not checked.)
 - Each person can read and write only their own profile.
 - A lecturer's **classroom** is saved at `classrooms/<id>`. Only that lecturer can change it. Anyone who is signed in and knows the id can read it: the id in the short link is what lets a student see the classroom before joining.
 - A student who joins is saved at `members/<id>/<account id>` (name, matric no., class, copied from their own profile, which the rules check). Only that classroom's lecturer can read the list.
@@ -210,10 +212,10 @@ It uses Google's **Firebase** on the free *Spark* plan (no card): *Authenticatio
 1. <https://console.firebase.google.com> → *Create a project* (Google Analytics can stay off). Then *Project settings → Your apps → Web (`</>`)* and register an app. Copy the `apiKey`.
 2. *Build → Authentication → Get started → Sign-in method → Email/Password → Enable.* Leave *Email link* off.
 3. *Build → Realtime Database → Create database.* Pick a location near you (for example Singapore) and start in **locked mode**.
-4. *Realtime Database → Rules:* paste the whole of `database.rules.json`, change `CHANGE-THIS-LECTURER-CODE` to your own secret code (letters, digits and dashes), and press **Publish**.
-   Give that code only to real lecturers. Do not commit the changed file.
-   **Whenever a new version of the app changes `database.rules.json`** (like the ones that put classrooms and then attendance online), paste the new file again, put your same code in, and Publish.
+4. *Realtime Database → Rules:* paste the whole of `database.rules.json` (there is nothing in it to change) and press **Publish**.
+   **Whenever a new version of the app changes `database.rules.json`** (like the ones that put classrooms and then attendance online, or took away the shared lecturer code), paste the new file again and Publish.
    Until you do, sign-in keeps working but classrooms or attendance do not save, and the app says "the database rules may need updating".
+   (Rules from before the shared lecturer code was removed still ask for it, so a lecturer cannot register with the newest app until the newest rules are published.)
 5. In `src/constants/config.ts` set `FIREBASE_API_KEY` and `FIREBASE_DATABASE_URL` (the address at the top of the *Data* tab).
    Both are **public** settings, not secrets: every copy of the app contains them. The rules are what keep the data safe, so never leave the database in *test mode*.
 6. Commit and push. The web app is published again in about a minute.
@@ -234,10 +236,11 @@ In *Authentication → Users*, open the person's `<matric no.>@matrixspace.examp
 
 **What it does not do (yet).**
 
-- Matric numbers are **not** checked against an official list. Whoever registers a number first has it, so someone could register another student's number. The fix is to delete that account.
-  Checking numbers properly needs a list from the college.
-- Anyone who learns the lecturer code can register as a lecturer. If it leaks, change the code in the rules and tell the real lecturers.
-  Lecturers who registered earlier stay lecturers.
+- Matric numbers and lecturer codes are **not** checked against an official list. Whoever registers a number first has it, so someone could register another student's matric no. or another lecturer's code. The fix is to delete that account.
+  Checking them properly needs a list from the college.
+- **Anyone can register as a lecturer**, because the rules no longer ask for a shared code. A pretend lecturer can only make and run classrooms of their own and see the students who join those:
+  only a classroom's own lecturer can change that classroom, start or end its attendance, or read its student list, so real classrooms stay safe.
+  If someone pretends, delete their account in the Firebase console (as for a forgotten password).
 - *Account → Erase everything on this phone* clears the phone only. The account and its classrooms stay online, and signing in again brings the classrooms back.
   Changes that were not saved online yet and MC letters are lost. Attendance of a real account's classrooms comes back from the server.
 - A classroom cannot be deleted yet (the rules do not allow it, and the app has no button for it).

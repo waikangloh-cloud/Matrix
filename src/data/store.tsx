@@ -1,5 +1,5 @@
 // Where the app's data lives. Everything is saved on this phone first. A person who registered with a
-// matric no. or staff no. (an "online" account) is also known to the server (see backend/firebase.ts),
+// matric no. or lecturer code (an "online" account) is also known to the server (see backend/firebase.ts),
 // which keeps their name, role and class so any phone can sign them in, and their classrooms (see
 // logic/online-classrooms.ts: the phone sends changes up and fetches other people's changes in the background).
 // Attendance of an online lecturer's classroom is kept on the server too (see logic/online-attendance.ts): starting
@@ -265,7 +265,7 @@ function useStore() {
       change(() => ({ userId: null }));
     },
 
-    // Sign in a person whose matric no. or staff no. and password were just accepted by the server
+    // Sign in a person whose matric no. or lecturer code and password were just accepted by the server
     // (see online-account.ts). The user comes from the server, not from anything typed on the screen.
     signInOnline(account: User) {
       if (!looksLikeAccount(account) || account.source !== 'online') return;

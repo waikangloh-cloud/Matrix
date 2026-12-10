@@ -13,7 +13,7 @@ export default function AccountScreen() {
   const [editing, setEditing] = useState(false);
   const [confirmErase, setConfirmErase] = useState(false);
   if (!user) return null;
-  const online = user.source === 'online'; // registered with a matric no. or staff no., kept by the server
+  const online = user.source === 'online'; // registered with a matric no. or lecturer code, kept by the server
   const moe = user.source === 'google'; // signed in with an MOE (Google) account
   const real = online || moe; // not a demo person
   // A lecturer's classrooms that the server does not have the latest version of yet (erasing would lose that).
