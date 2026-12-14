@@ -50,23 +50,32 @@ There is no shared code to ask the app owner for.
 ### Lecturer
 
 1. Sign in. You already have three sample classrooms. To make your own: *New classroom* → subject, class, colour → *Create classroom*.
-2. *Add lectures*: pick the first day, start and end time (24-hour, like `08:00`), the venue, and how many weeks in a row → *Add to schedule*.
+2. *Add lectures*: pick the first day, start and end time (24-hour, like `08:00`) and the venue → *Add to schedule*.
+   **A lecture repeats every week.** Do it once: for example the first Monday, `14:00` – `16:00`, and every Monday is in the schedule (14 weeks by default: change the number with *−* and *+*, up to 20, or choose *Just once*).
+   The app shows what it will add before you tap, for example *Every Monday 14:00 – 16:00, from Mon Dec 14 to Mon Mar 15 (14 lectures)*. A lecture that clashes with one already in the schedule is refused.
+   When the weeks run out, add the lecture again from the next Monday.
 3. Stand in the lecture hall and tap *Set hall to where I am*. Students must be within 100 m to be marked present.
 4. *Share classroom link*: the phone's share sheet opens (or the link is copied). Send it to your class chat.
    With a real account the link is short (it only holds the classroom's id) and the button works once the classroom is saved online, which happens by itself within a few seconds.
-5. Tap a lecture → *Start attendance*. The code changes every 15 seconds.
+5. On the day, the lecture is on your Home screen under *Today* and says *Now* while it is on, with a *Take attendance now* button. Next week's lecture is already there under *Coming up*.
+   (You can also open the classroom and tap the lecture.) Tap *Start attendance*: the code changes every 15 seconds. You only have to read the code out to the class.
    *Show on slide* shows it in very large digits for a projector.
    With a real account, *Start attendance* is saved on the server first. If it cannot be (no internet, or the database rules were not updated), the page says so and attendance does not start.
 6. The lecture page lists every student with a coloured status. *Approve* or *Reject* the yellow ones.
    With a real account the list updates by itself every few seconds as students check in on their own phones, and the check-ins that were blocked (too far away, fake GPS) are listed with the reason.
    *End attendance* marks everyone who did not check in as absent. *Reopen attendance* lets a latecomer in.
-7. On the classroom page, *Students* shows one coloured circle per lecture for each student (the dashboard).
+   If you forget to end it, the lecture still counts as over when its time is up, and everyone who did not check in is absent.
+7. **After the lecture, the report is ready.** *Home → Latest reports* (and *Past lectures* on the classroom page) show each lecture that has ended, for example *22 present · 3 absent*. Tap one to open its report:
+   the students who joined the classroom but **did not check in**, the ones whose check-in was rejected, the ones waiting for your approval, who has an MC, and who was present.
+   *Share report* sends it as text (for example to the class chat). If attendance was never started for a lecture, the report says so.
+8. On the classroom page, *Students* shows one coloured circle per lecture for each student (the dashboard).
 
 ### Student
 
 1. Open the link from your lecturer. If you are not signed in, sign in: you come straight back to the join page, then tap *Join classroom*.
    If you cannot tap the link, paste it into *Join a classroom* on the Classes tab.
-2. The classroom shows its schedule. Tap a lecture, type the code from the lecturer's slide and tap *Send*.
+2. The classroom shows its schedule, and you only join once. On the day, the lecture is on your Home screen under *Today* and says *Now* while it is on: tap *Send attendance now*,
+   type the code from the lecturer's slide and tap *Send*. Next week's lecture is already there under *Coming up*, so there is nothing to join or set up again. (You can also open the classroom and tap the lecture.)
    With a real account the server has to accept it: the lecturer must have started attendance (the screen says "not started yet" until then and notices by itself when they do),
    and a check-in that could not be sent, for example with no internet, says so and is not counted. Once the lecturer approves or rejects a yellow one, your screen changes by itself.
 3. Colours: **green** Present · **yellow** Pending verification · **red** Absent · **blue** MC submitted.
@@ -89,7 +98,8 @@ Signing in on a new phone brings the classrooms back. *Account → Check for cha
 
 *Attendance is online too.* The lecturer taps *Start attendance*, the students type the code, and each check-in is saved on the server before the phone says it was sent.
 The lecturer's lecture page asks the server every 4 seconds while it is open, so check-ins show up within a few seconds, on any lecturer phone.
-A student with no check-in is absent once attendance has ended, so nothing has to be undone when attendance is reopened. Signing in on a new phone brings the attendance back as well.
+A student with no check-in is absent once attendance has ended or the lecture time is over, whichever comes first, so nothing has to be undone when attendance is reopened (a student who checks in while it is open is present again).
+Signing in on a new phone brings the attendance back as well. Every week's lecture has its own attendance, so last week's result never carries over.
 
 **Demo accounts and old links.** The classroom link contains the schedule, the hall and the classroom's secret. The code is worked out from the secret, the lecture and the time, so both phones show the same code **without a server**. Both phones need automatic date and time.
 
@@ -117,6 +127,7 @@ the location is pretend (the hall is already set, so check-in shows Present at o
 | Students joining | Real accounts: each student who joins is saved online, so the lecturer sees them from any phone, with name and matric no. |
 | Changing class code | Every 15 s (the previous code still works 5 s longer). Worked out and checked on the phones, so not secure: the secret is sent to every student (inside the link, or from the server) |
 | Attendance (real accounts) | Real. Start, end, reopen, check-in, approve and reject are saved on the server first, and every phone sees them within seconds. The code is still checked on the student's phone. Attendance of demo and MOE classrooms stays on the phone |
+| Weekly lectures and the report | Real. A lecture repeats every week (14 by default) and each week is its own lecture, so it shows on everyone's Home screen on the day and under *Coming up* before. When it is over the lecturer gets a report of who joined the classroom but did not check in. Worked out on the phone from what is saved online, so it needs no extra setup |
 | Lecturer's dashboard | Real for a real account's classrooms: the students and what they checked in, from any phone. Demo and MOE classrooms show only what was checked in on the same phone |
 | GPS check | Uses real GPS. Blocks far-away locations. Fake GPS is detected only by the Android app, not the web app. Unsure results are Pending. It cannot tell rooms or floors apart |
 | Campus Wi-Fi check | **Not built** |
@@ -201,10 +212,12 @@ It uses Google's **Firebase** on the free *Spark* plan (no card): *Authenticatio
 - **Attendance** is saved in two places. `sessions/<id>/n<lecture number>` says whether attendance is `open` or `closed`: only that classroom's lecturer can change it, and the lecturer and the students who joined can read it.
   `attendance/<id>/n<lecture number>/<account id>` is one student's check-in (present, or pending until the lecturer decides, a note and the time).
   A student can write only their own, only while attendance is open, and cannot change one the lecturer has already decided. The lecturer can read and change every student's.
-  Nobody is saved as absent by the app: a student with no check-in is absent once attendance has ended.
+  Nobody is saved as absent by the app: a student with no check-in is absent once attendance has ended or the lecture time is over. The report is worked out from this and from `members`, so it needs no place of its own.
   Every one of these goes to the server first; the phone only shows it as done when the server said yes.
   The lecture page (lecturer) and the check-in page (student) ask the server every 4 seconds, and everything else every 45 seconds.
 - Lectures are saved under a number that is never used again (even after a lecture is removed), so a new lecture never inherits an old one's attendance.
+  A weekly lecture is saved as separate lectures, one per week and seven days apart, so every week has its own number and its own attendance. The rules did not have to change for this.
+  A student who joins later than the first weeks shows as absent for the weeks before they joined, because the server does not record when someone joined.
 - MC letters are not online yet (section 6).
 
 **One-time setup** (about 10 minutes, with any Google account):

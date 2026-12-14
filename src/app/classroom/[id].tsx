@@ -6,7 +6,8 @@ import { Text } from 'react-native';
 
 import { HallTools } from '@/components/hall-tools';
 import { HomeLink } from '@/components/home-link';
-import { ClassroomBox, LectureBox, Tag } from '@/components/lecture-box';
+import { ClassroomBox, Tag } from '@/components/lecture-box';
+import { Schedule } from '@/components/schedule';
 import { SyncNotice } from '@/components/sync-notice';
 import {
   Body,
@@ -29,11 +30,21 @@ import { useApp } from '@/data/store';
 import type { AttendanceStatus, Classroom } from '@/data/types';
 import { useNow } from '@/hooks/use-now';
 import { useSyncEvery } from '@/hooks/use-sync-every';
-import { checkLectureForm, classTitle, makeLectures, sortedLectures, studentsOf } from '@/logic/classroom';
-import { addDays, dateKey, formatDate, isClassNow } from '@/logic/dates';
+import {
+  checkLectureForm,
+  classTitle,
+  DEFAULT_WEEKS,
+  makeLectures,
+  MAX_WEEKS,
+  scheduleSummary,
+  sortedLectures,
+  studentsOf,
+} from '@/logic/classroom';
+import { addDays, dateKey, formatDate } from '@/logic/dates';
 import { isDirty } from '@/logic/online-classrooms';
 import { personTag } from '@/logic/people';
 import { statusOf, summarise } from '@/logic/records';
+import { lectureReport, reportSummary } from '@/logic/report';
 import { classroomLink } from '@/logic/share-link';
 import { shareText } from '@/logic/share-text';
 
@@ -63,7 +74,6 @@ export default function ClassroomScreen() {
 function StudentView({ classroom, studentId }: { classroom: Classroom; studentId: string }) {
   const { data } = useApp();
   const now = new Date(useNow(15_000));
-  const lectures = sortedLectures(classroom);
 
   return (
     <Screen>
@@ -72,30 +82,31 @@ function StudentView({ classroom, studentId }: { classroom: Classroom; studentId
       <ClassroomBox classroom={classroom} />
 
       <Title>Schedule</Title>
-      {lectures.length === 0 && <Muted>Your lecturer has not added any lectures yet.</Muted>}
-      {lectures.map((lecture) => {
-        const { status } = statusOf(data.records, studentId, lecture, now, data.sessions[lecture.id]);
-        return (
-          <LectureBox
-            key={lecture.id}
-            classroom={classroom}
-            lecture={lecture}
-            onPress={() => router.push({ pathname: '/check-in/[lectureId]', params: { lectureId: lecture.id } })}>
-            {isClassNow(lecture, now) && <Tag text="Now" />}
-            {status && <StatusBadge status={status} />}
-          </LectureBox>
-        );
-      })}
+      {classroom.lectures.length === 0 && <Muted>Your lecturer has not added any lectures yet.</Muted>}
+      <Schedule
+        classroom={classroom}
+        now={now}
+        onOpen={(lecture) => router.push({ pathname: '/check-in/[lectureId]', params: { lectureId: lecture.id } })}
+        tags={(lecture, group) => {
+          const { status } = statusOf(data.records, studentId, lecture, now, data.sessions[lecture.id]);
+          return (
+            <>
+              {group === 'ongoing' && <Tag text="Now" />}
+              {status && <StatusBadge status={status} />}
+            </>
+          );
+        }}
+      />
       <Muted>Tap a lecture to send attendance.</Muted>
     </Screen>
   );
 }
 
 function LecturerView({ classroom }: { classroom: Classroom }) {
-  const { data, user } = useApp();
+  const { data, user, people } = useApp();
   const online = user?.source === 'online';
   const now = new Date(useNow(15_000));
-  const lectures = sortedLectures(classroom);
+  const students = studentsOf(classroom, people);
   useSyncEvery(15_000); // see students join without waiting for the usual check
 
   return (
@@ -116,18 +127,25 @@ function LecturerView({ classroom }: { classroom: Classroom }) {
       </Card>
 
       <Title>Schedule</Title>
-      {lectures.length === 0 && <Muted>No lectures yet. Add them below.</Muted>}
-      {lectures.map((lecture) => (
-        <LectureBox
-          key={lecture.id}
-          classroom={classroom}
-          lecture={lecture}
-          onPress={() => router.push({ pathname: '/session/[lectureId]', params: { lectureId: lecture.id } })}>
-          {isClassNow(lecture, now) && <Tag text="Now" />}
-          {data.sessions[lecture.id] === 'open' && <Tag text="Attendance open" />}
-        </LectureBox>
-      ))}
-      {lectures.length > 0 && <Muted>Tap a lecture to take attendance.</Muted>}
+      {classroom.lectures.length === 0 && <Muted>No lectures yet. Add them below.</Muted>}
+      <Schedule
+        classroom={classroom}
+        now={now}
+        onOpen={(lecture, group) =>
+          router.push({ pathname: group === 'past' ? '/report/[lectureId]' : '/session/[lectureId]', params: { lectureId: lecture.id } })
+        }
+        tags={(lecture, group) => {
+          const session = data.sessions[lecture.id];
+          return (
+            <>
+              {group === 'ongoing' && <Tag text="Now" />}
+              {group !== 'past' && session === 'open' && <Tag text="Attendance open" />}
+              {group === 'past' && <Tag text={reportSummary(lectureReport(students, data.records, lecture, now, session))} />}
+            </>
+          );
+        }}
+      />
+      {classroom.lectures.length > 0 && <Muted>Tap a lecture to take attendance. Tap a past lecture to see who did not check in.</Muted>}
 
       <AddLectures classroom={classroom} />
       <StudentList classroom={classroom} />
@@ -198,23 +216,30 @@ function AddLectures({ classroom }: { classroom: Classroom }) {
   const [start, setStart] = useState('08:00');
   const [end, setEnd] = useState('10:00');
   const [venue, setVenue] = useState(lectures.length > 0 ? lectures[lectures.length - 1].venue : '');
-  const [weeks, setWeeks] = useState(1);
+  const [repeat, setRepeat] = useState(true); // a lecture repeats every week unless the lecturer says "just once"
+  const [weeks, setWeeks] = useState(DEFAULT_WEEKS);
   const [message, setMessage] = useState<Message | null>(null);
+  const count = repeat ? weeks : 1;
+  const form = { date, start: start.trim(), end: end.trim(), venue, weeks: count };
+  const summary = scheduleSummary(form);
 
   function add() {
-    const form = { date, start: start.trim(), end: end.trim(), venue, weeks };
     const problem = checkLectureForm(classroom, form);
     if (problem) {
       setMessage({ tone: 'error', text: problem });
       return;
     }
     addLectures(classroom.id, makeLectures(classroom, form));
-    setMessage({ tone: 'ok', text: weeks === 1 ? 'Lecture added.' : `${weeks} lectures added, one each week.` });
+    setMessage({ tone: 'ok', text: count === 1 ? 'Lecture added.' : `${count} lectures added: ${summary}.` });
   }
 
   return (
     <Card>
       <Title>Add lectures</Title>
+      <Muted>
+        Add a lecture once and it repeats every week, so it shows on everyone&apos;s home screen on the day and the app can report who did
+        not check in.
+      </Muted>
       <Muted>First day</Muted>
       <Row>
         {days.map((day, n) => (
@@ -224,11 +249,26 @@ function AddLectures({ classroom }: { classroom: Classroom }) {
       <Field label="Start time (24-hour, like 08:00)" value={start} onChangeText={setStart} maxLength={5} autoCorrect={false} />
       <Field label="End time (24-hour, like 10:00)" value={end} onChangeText={setEnd} maxLength={5} autoCorrect={false} />
       <Field label="Venue" value={venue} onChangeText={setVenue} maxLength={60} placeholder="Lecture Hall A" />
+      <Muted>Repeat</Muted>
       <Row>
-        <Button variant="secondary" title="−" onPress={() => setWeeks(Math.max(1, weeks - 1))} />
-        <Body>Weeks in a row: {weeks}</Body>
-        <Button variant="secondary" title="+" onPress={() => setWeeks(Math.min(16, weeks + 1))} />
+        <Chip label="Every week" selected={repeat} onPress={() => setRepeat(true)} />
+        <Chip label="Just once" selected={!repeat} onPress={() => setRepeat(false)} />
       </Row>
+      {repeat && (
+        <Row>
+          <Button variant="secondary" title="−" onPress={() => setWeeks(Math.max(1, weeks - 1))} />
+          <Body>
+            For {weeks} {weeks === 1 ? 'week' : 'weeks'}
+          </Body>
+          <Button variant="secondary" title="+" onPress={() => setWeeks(Math.min(MAX_WEEKS, weeks + 1))} />
+        </Row>
+      )}
+      {summary && (
+        <Muted>
+          {summary}
+          {count > 1 ? ` (${count} lectures)` : ''}
+        </Muted>
+      )}
       <Button title="Add to schedule" onPress={add} />
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
     </Card>
@@ -276,7 +316,7 @@ function StudentList({ classroom }: { classroom: Classroom }) {
       <Muted>
         Green = present · Yellow = pending · Red = absent · Blue = MC submitted.{' '}
         {online
-          ? 'Students appear here by themselves when they join with your link. Attendance is still kept on each phone, so for now it only shows check-ins made on this phone.'
+          ? 'Students appear here by themselves when they join with your link, and every check-in is saved online, so this list is the same on any phone.'
           : 'Demo: this list shows students who joined on this phone. Students on other phones need the online database.'}
       </Muted>
       {CONFIG.showTestTools && !online && (

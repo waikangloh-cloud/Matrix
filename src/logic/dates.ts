@@ -23,6 +23,11 @@ export function formatDate(key: string) {
   return fromKey(key).toDateString().slice(0, 10);
 }
 
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// "Monday", for a date written as 2026-11-30.
+export const weekdayName = (key: string) => WEEKDAYS[fromKey(key).getDay()];
+
 export function formatTime(date: Date) {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }

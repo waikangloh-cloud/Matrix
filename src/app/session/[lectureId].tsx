@@ -67,8 +67,12 @@ export default function SessionScreen() {
       return;
     }
     removeLecture(classroom.id, lecture.id);
-    if (router.canGoBack()) router.back();
-    else router.replace({ pathname: '/classroom/[id]', params: { id: classroom.id } });
+    // This lecture's report page can be one step back and would say "not found": go to the classroom with the home screen below it.
+    const classroomPage = { pathname: '/classroom/[id]', params: { id: classroom.id } } as const;
+    if (router.canDismiss()) {
+      router.dismissAll();
+      router.push(classroomPage);
+    } else router.replace(classroomPage);
   }
 
   return (
@@ -97,6 +101,11 @@ export default function SessionScreen() {
         />
       )}
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
+      <Button
+        variant="secondary"
+        title="View report"
+        onPress={() => router.push({ pathname: '/report/[lectureId]', params: { lectureId: lecture.id } })}
+      />
 
       <Title>Students</Title>
       <StatusTiles counts={counts} />
@@ -123,7 +132,7 @@ export default function SessionScreen() {
       ))}
       <Muted>
         {online
-          ? 'The list updates by itself every few seconds. A student who has not checked in by the time you end attendance is marked absent.'
+          ? 'The list updates by itself every few seconds. A student who has not checked in when you end attendance, or when the lecture ends, is marked absent.'
           : 'The list updates by itself. Demo: it shows check-ins made on this phone only.'}
       </Muted>
 

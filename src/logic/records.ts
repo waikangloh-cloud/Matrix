@@ -24,13 +24,14 @@ export function markAbsentees(records: AttendanceRecord[], studentIds: string[],
 }
 
 // What a student's box for one lecture shows. A record always wins. With no record yet there
-// is nothing to show while attendance is open or the lecture is still to come or on. Once
-// attendance has ended, or the lecture is over without attendance being taken, the student is
-// absent (the app logs absentees by itself).
+// is nothing to show while the lecture is still to come or on and attendance has not ended. Once
+// attendance has ended, or the lecture's time is over (even if the lecturer forgot to end
+// attendance), the student is absent: the app logs absentees by itself, so the report is ready
+// when the lecture is over. A student who checks in later (attendance still open) is present again.
 export function statusOf(records: AttendanceRecord[], studentId: string, lecture: Lecture, now: Date, session?: SessionState) {
   const record = findRecord(records, studentId, lecture.id);
   if (record) return { status: record.status as AttendanceStatus | null, note: record.note };
-  const over = session === 'closed' || (session !== 'open' && hasEnded(lecture, now));
+  const over = session === 'closed' || hasEnded(lecture, now);
   if (over) return { status: 'absent' as AttendanceStatus | null, note: 'No attendance was recorded' };
   return { status: null as AttendanceStatus | null, note: undefined };
 }

@@ -23,6 +23,7 @@ function Screens() {
       </Stack.Protected>
       <Stack.Protected guard={user?.role === 'lecturer'}>
         <Stack.Screen name="session/[lectureId]" options={{ title: 'Take attendance', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="report/[lectureId]" options={{ title: 'Attendance report', headerBackTitle: 'Back' }} />
         <Stack.Screen name="classroom/new" options={{ title: 'New classroom', headerBackTitle: 'Back' }} />
       </Stack.Protected>
       <Stack.Protected guard={user === null}>

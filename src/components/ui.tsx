@@ -52,6 +52,12 @@ export function Muted({ children }: Children) {
   return <Text style={[styles.muted, { color: colors.mutedText }]}>{children}</Text>;
 }
 
+// A small heading above a group of boxes.
+export function Label({ children }: Children) {
+  const colors = useColors();
+  return <Text style={[styles.label, { color: colors.mutedText }]}>{children}</Text>;
+}
+
 type ButtonProps = {
   title: string;
   onPress: () => void;
@@ -171,6 +177,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 22, fontWeight: '700' },
   body: { fontSize: 16 },
   muted: { fontSize: 14 },
+  label: { fontSize: 13, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', marginTop: 4 },
   button: { minHeight: 48, paddingHorizontal: 16, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontSize: 16, fontWeight: '600' },
   chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1.5 },

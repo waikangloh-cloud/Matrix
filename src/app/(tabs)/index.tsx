@@ -1,18 +1,20 @@
 // Home: today's lectures and the person's classrooms.
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 
 import { ClassroomBox, LectureBox, Tag } from '@/components/lecture-box';
 import { SyncNotice } from '@/components/sync-notice';
 import { Button, Card, Field, Muted, Notice, Screen, StatusBadge, Title } from '@/components/ui';
 import { useApp } from '@/data/store';
 import { useNow } from '@/hooks/use-now';
+import { studentsOf } from '@/logic/classroom';
 import { byTime, dateKey, isClassNow } from '@/logic/dates';
 import { statusOf } from '@/logic/records';
+import { lectureReport, recentlyEnded, reportSummary } from '@/logic/report';
 import { linkCodeFrom, parseLinkCode } from '@/logic/share-link';
 
 export default function ClassesScreen() {
-  const { user, data, pendingJoin, setPendingJoin } = useApp();
+  const { user, data, people, pendingJoin, setPendingJoin } = useApp();
   const now = new Date(useNow(15_000));
   const [pasted, setPasted] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -35,6 +37,21 @@ export default function ClassesScreen() {
   const todays = mine
     .flatMap((classroom) => classroom.lectures.filter((l) => l.date === today).map((lecture) => ({ classroom, lecture })))
     .sort((a, b) => byTime(a.lecture, b.lecture));
+  // The next lecture of each classroom after today: a weekly lecture is always there for next week.
+  const upcoming = mine
+    .flatMap((classroom) => {
+      const next = classroom.lectures.filter((l) => l.date > today).sort(byTime)[0];
+      return next ? [{ classroom, lecture: next }] : [];
+    })
+    .sort((a, b) => byTime(a.lecture, b.lecture))
+    .slice(0, 3);
+  // A lecturer's reports: the lectures that ended in the last two weeks.
+  const reports = isStudent ? [] : recentlyEnded(mine, now);
+
+  const openLecture = (lectureId: string) =>
+    isStudent
+      ? router.push({ pathname: '/check-in/[lectureId]', params: { lectureId } })
+      : router.push({ pathname: '/session/[lectureId]', params: { lectureId } });
 
   // For students who cannot tap a link, for example in the Android app: paste it here.
   function joinFromPaste() {
@@ -58,22 +75,38 @@ export default function ClassesScreen() {
       {todays.map(({ classroom, lecture }) => {
         const status = isStudent ? statusOf(data.records, user.id, lecture, now, data.sessions[lecture.id]).status : null;
         const isOpen = !isStudent && data.sessions[lecture.id] === 'open';
+        const ongoing = isClassNow(lecture, now);
+        return (
+          <Fragment key={lecture.id}>
+            <LectureBox classroom={classroom} lecture={lecture} onPress={() => openLecture(lecture.id)}>
+              {ongoing && <Tag text="Now" />}
+              {isOpen && <Tag text="Attendance open" />}
+              {status && <StatusBadge status={status} />}
+            </LectureBox>
+            {ongoing && <Button title={isStudent ? 'Send attendance now' : 'Take attendance now'} onPress={() => openLecture(lecture.id)} />}
+          </Fragment>
+        );
+      })}
+
+      {upcoming.length > 0 && <Title>Coming up</Title>}
+      {upcoming.map(({ classroom, lecture }) => (
+        <LectureBox key={lecture.id} classroom={classroom} lecture={lecture} onPress={() => openLecture(lecture.id)} />
+      ))}
+
+      {reports.length > 0 && <Title>Latest reports</Title>}
+      {reports.map(({ classroom, lecture }) => {
+        const report = lectureReport(studentsOf(classroom, people), data.records, lecture, now, data.sessions[lecture.id]);
         return (
           <LectureBox
             key={lecture.id}
             classroom={classroom}
             lecture={lecture}
-            onPress={() =>
-              isStudent
-                ? router.push({ pathname: '/check-in/[lectureId]', params: { lectureId: lecture.id } })
-                : router.push({ pathname: '/session/[lectureId]', params: { lectureId: lecture.id } })
-            }>
-            {isClassNow(lecture, now) && <Tag text="Now" />}
-            {isOpen && <Tag text="Attendance open" />}
-            {status && <StatusBadge status={status} />}
+            onPress={() => router.push({ pathname: '/report/[lectureId]', params: { lectureId: lecture.id } })}>
+            <Tag text={reportSummary(report)} />
           </LectureBox>
         );
       })}
+      {reports.length > 0 && <Muted>Tap a report to see who joined but did not check in.</Muted>}
 
       <Title>My classrooms</Title>
       {mine.length === 0 && (
