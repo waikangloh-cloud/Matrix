@@ -180,6 +180,22 @@ function useStore() {
   const changeClassroom = (id: string, update: (classroom: Classroom) => Classroom) =>
     change((d) => ({ classrooms: d.classrooms.map((c) => (c.id === id ? update(c) : c)) }));
 
+  // Removes lectures from a classroom (one change, so one save online). Also forgets the records, blocked attempts and
+  // attendance sessions of those lectures.
+  const dropLectures = (classroomId: string, lectureIds: string[]) => {
+    const gone = new Set(lectureIds);
+    const keep = <T,>(map: Record<string, T>) => Object.fromEntries(Object.entries(map).filter(([id]) => !gone.has(id)));
+    change((d) => ({
+      classrooms: d.classrooms.map((c) =>
+        c.id === classroomId ? { ...c, lectures: c.lectures.filter((l) => !gone.has(l.id)), rev: c.rev + 1 } : c,
+      ),
+      records: d.records.filter((r) => !gone.has(r.lectureId)),
+      blocked: d.blocked.filter((b) => !gone.has(b.lectureId)),
+      sessions: keep(d.sessions),
+      pulled: keep(d.pulled),
+    }));
+  };
+
   // A student joins from a link. If this phone already has the classroom, only the student
   // is added, unless the link is newer (the lecturer changed the schedule or hall).
   const joinLocally = (incoming: Classroom, studentId: string) =>
@@ -360,21 +376,12 @@ function useStore() {
 
     // Also forgets the records, blocked attempts and attendance session of that lecture.
     removeLecture(classroomId: string, lectureId: string) {
-      change((d) => {
-        const sessions = { ...d.sessions };
-        delete sessions[lectureId];
-        const pulled = { ...d.pulled };
-        delete pulled[lectureId];
-        return {
-          classrooms: d.classrooms.map((c) =>
-            c.id === classroomId ? { ...c, lectures: c.lectures.filter((l) => l.id !== lectureId), rev: c.rev + 1 } : c,
-          ),
-          records: d.records.filter((r) => r.lectureId !== lectureId),
-          blocked: d.blocked.filter((b) => b.lectureId !== lectureId),
-          sessions,
-          pulled,
-        };
-      });
+      dropLectures(classroomId, [lectureId]);
+    },
+
+    // The same for several lectures at once (a weekly lecture that was set up wrongly).
+    removeLectures(classroomId: string, lectureIds: string[]) {
+      dropLectures(classroomId, lectureIds);
     },
 
     setHall(classroomId: string, hall: Coordinates | null) {

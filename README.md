@@ -54,6 +54,8 @@ There is no shared code to ask the app owner for.
    **A lecture repeats every week.** Do it once: for example the first Monday, `14:00` – `16:00`, and every Monday is in the schedule (14 weeks by default: change the number with *−* and *+*, up to 20, or choose *Just once*).
    The app shows what it will add before you tap, for example *Every Monday 14:00 – 16:00, from Mon Dec 14 to Mon Mar 15 (14 lectures)*. A lecture that clashes with one already in the schedule is refused.
    When the weeks run out, add the lecture again from the next Monday.
+   Set it up with the wrong time or place? Open its first week and choose *Remove this and all later weeks*, then add it again.
+   The classroom page shows the nearest lectures of each group first, with *Show more lectures* for the rest.
 3. Stand in the lecture hall and tap *Set hall to where I am*. Students must be within 100 m to be marked present.
 4. *Share classroom link*: the phone's share sheet opens (or the link is copied). Send it to your class chat.
    With a real account the link is short (it only holds the classroom's id) and the button works once the classroom is saved online, which happens by itself within a few seconds.

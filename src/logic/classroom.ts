@@ -97,6 +97,22 @@ export function splitSchedule(lectures: Lecture[], now: Date) {
   };
 }
 
+// A lecture and the ones that repeat it on later weeks (same weekday, times and venue), oldest first. A weekly
+// lecture is saved as one lecture per week, so this is how a wrong one is removed in one go.
+export function seriesFrom(lectures: Lecture[], lecture: Lecture) {
+  const weekday = weekdayName(lecture.date);
+  return lectures
+    .filter(
+      (other) =>
+        other.date >= lecture.date &&
+        other.start === lecture.start &&
+        other.end === lecture.end &&
+        other.venue === lecture.venue &&
+        weekdayName(other.date) === weekday,
+    )
+    .sort(byTime);
+}
+
 // One lecture for each week, all at the same time and place.
 export function makeLectures(classroom: Classroom, form: LectureForm): Lecture[] {
   const first = nextLectureNumber(classroom);

@@ -13,19 +13,20 @@ import { useApp } from '@/data/store';
 import { useLiveLecture } from '@/hooks/use-live-lecture';
 import { useNow } from '@/hooks/use-now';
 import { codeFor, secondsLeft } from '@/logic/attendance-code';
-import { classTitle, findLecture, studentsOf } from '@/logic/classroom';
+import { classTitle, findLecture, seriesFrom, studentsOf } from '@/logic/classroom';
 import { isOnlineClassroom } from '@/logic/online-attendance';
 import { personTag } from '@/logic/people';
 import { statusOf, summarise } from '@/logic/records';
 
 export default function SessionScreen() {
   const { lectureId } = useLocalSearchParams<{ lectureId: string }>();
-  const { user, data, people, openSession, closeSession, reviewCheckIn, removeLecture } = useApp();
+  const { user, data, people, openSession, closeSession, reviewCheckIn, removeLecture, removeLectures } = useApp();
   const colors = useColors();
   const { width } = useWindowDimensions();
   const now = useNow(500);
   const [slide, setSlide] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [confirmSeries, setConfirmSeries] = useState(false);
   const [working, setWorking] = useState(false); // waiting for the server
   const [message, setMessage] = useState<Message | null>(null);
   useLiveLecture(lectureId); // an online classroom: look at who has checked in every few seconds
@@ -61,18 +62,37 @@ export default function SessionScreen() {
     setWorking(false);
   }
 
+  // After removing, this lecture's report page can be one step back and would say "not found": go to the classroom
+  // with the home screen below it.
+  function leave() {
+    const classroomPage = { pathname: '/classroom/[id]', params: { id: classroom.id } } as const;
+    if (router.canDismiss()) {
+      router.dismissAll();
+      router.push(classroomPage);
+    } else router.replace(classroomPage);
+  }
+
   function remove() {
     if (!confirmRemove) {
       setConfirmRemove(true);
       return;
     }
     removeLecture(classroom.id, lecture.id);
-    // This lecture's report page can be one step back and would say "not found": go to the classroom with the home screen below it.
-    const classroomPage = { pathname: '/classroom/[id]', params: { id: classroom.id } } as const;
-    if (router.canDismiss()) {
-      router.dismissAll();
-      router.push(classroomPage);
-    } else router.replace(classroomPage);
+    leave();
+  }
+
+  // A weekly lecture is one lecture per week: this one and the same lecture on every later week, in one go.
+  const series = seriesFrom(classroom.lectures, lecture);
+  function removeSeries() {
+    if (!confirmSeries) {
+      setConfirmSeries(true);
+      return;
+    }
+    removeLectures(
+      classroom.id,
+      series.map((l) => l.id),
+    );
+    leave();
   }
 
   return (
@@ -144,6 +164,13 @@ export default function SessionScreen() {
       ))}
 
       <Button variant="danger" title={confirmRemove ? 'Tap again to remove this lecture' : 'Remove this lecture'} onPress={remove} />
+      {series.length > 1 && (
+        <Button
+          variant="danger"
+          title={confirmSeries ? `Tap again to remove ${series.length} lectures` : `Remove this and all later weeks (${series.length} lectures)`}
+          onPress={removeSeries}
+        />
+      )}
 
       {/* The code in very large digits, for a projector or a slide. */}
       <Modal visible={slide} animationType="fade" onRequestClose={() => setSlide(false)}>

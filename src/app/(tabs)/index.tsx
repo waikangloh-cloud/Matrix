@@ -83,7 +83,10 @@ export default function ClassesScreen() {
               {isOpen && <Tag text="Attendance open" />}
               {status && <StatusBadge status={status} />}
             </LectureBox>
-            {ongoing && <Button title={isStudent ? 'Send attendance now' : 'Take attendance now'} onPress={() => openLecture(lecture.id)} />}
+            {/* A student who has already sent attendance (or was decided on) has nothing left to send. */}
+            {ongoing && (!isStudent || status === null) && (
+              <Button title={isStudent ? 'Send attendance now' : 'Take attendance now'} onPress={() => openLecture(lecture.id)} />
+            )}
           </Fragment>
         );
       })}

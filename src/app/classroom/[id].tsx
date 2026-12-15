@@ -145,7 +145,12 @@ function LecturerView({ classroom }: { classroom: Classroom }) {
           );
         }}
       />
-      {classroom.lectures.length > 0 && <Muted>Tap a lecture to take attendance. Tap a past lecture to see who did not check in.</Muted>}
+      {classroom.lectures.length > 0 && (
+        <Muted>
+          Tap a lecture to take attendance. Tap a past lecture to see who did not check in. Set up with the wrong time? Open its first
+          week and choose Remove this and all later weeks, then add it again.
+        </Muted>
+      )}
 
       <AddLectures classroom={classroom} />
       <StudentList classroom={classroom} />
